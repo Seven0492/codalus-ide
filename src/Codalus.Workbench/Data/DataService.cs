@@ -155,7 +155,21 @@ public sealed class DataService : IAsyncDisposable
         }
     }
 
-    public DataConnection? Find(string id) => Connections.FirstOrDefault(c => c.Id == id);
+    public DataConnection? Find(string id) => Connections.FirstOrDefault(c => c.Id == id) ?? _cloud.GetValueOrDefault(id);
+
+    private readonly ConcurrentDictionary<string, DataConnection> _cloud = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A database an Azure or AWS node found (M70c), as a connection of this session: signed in as the node was, never
+    /// stored, and the same one each time the node is opened. <paramref name="source"/> says where it came from
+    /// ("Azure · Contoso Production").
+    /// </summary>
+    public DataConnection CloudConnection(CloudDatabase database, string source)
+    {
+        var key = string.Join('\n', database.Engine, database.ConnectionString, database.SignIn?.Method, database.SignIn?.Profile, database.SignIn?.Tenant, database.SignIn?.Region);
+        var id = "cloud:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..16];
+        return _cloud.GetOrAdd(id, _ => new DataConnection(id, database.Name, database.Engine, database.ConnectionString, Source: source, SignIn: database.SignIn));
+    }
 
     public bool IsConnected(string id) => _connected.ContainsKey(id);
 
@@ -284,6 +298,11 @@ public sealed class DataService : IAsyncDisposable
         if (DatabaseEngines.IsFile(connection.Engine))
         {
             return false;
+        }
+
+        if (keys.TryGetValue("authenticator", out var browser) && browser.Equals("externalbrowser", StringComparison.OrdinalIgnoreCase))
+        {
+            return false; // Snowflake's browser sign-in (M70c)
         }
 
         if (KeyPair(connection.ConnectionString))

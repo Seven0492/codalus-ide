@@ -1018,6 +1018,10 @@ public sealed class ConnectionFormViewModel : ObservableObject
     private bool _keyPair;
     private string _keyFile = string.Empty;
     private string _warehouse = string.Empty;
+    private string? _signIn;
+    private string _profile = string.Empty;
+    private string _tenant = string.Empty;
+    private string _region = string.Empty;
     private string? _tunnelKind;
     private string _sshHost = string.Empty;
     private string _kubeContext = string.Empty;
@@ -1070,6 +1074,12 @@ public sealed class ConnectionFormViewModel : ObservableObject
                 OnPropertyChanged(nameof(SupportsTunnel));
                 OnPropertyChanged(nameof(UsesPassword));
                 OnPropertyChanged(nameof(ShowsSavePassword));
+                if (_signIn is not null && !Methods(engine).Contains(_signIn))
+                {
+                    _signIn = null;
+                }
+
+                OnSignInChanged();
                 OnTunnelChanged();
             }
         }
@@ -1112,12 +1122,17 @@ public sealed class ConnectionFormViewModel : ObservableObject
     /// <summary>Snowflake's warehouse; empty: the user's default one.</summary>
     public string Warehouse { get => _warehouse; set => SetField(ref _warehouse, value ?? string.Empty); }
 
-    /// <summary>Snowflake is reached by its account's name, over HTTPS: no port.</summary>
-    public bool ShowsPort => !IsSnowflake;
+    /// <summary>Snowflake, Cosmos DB and DynamoDB are reached by an account, an endpoint or a region over HTTPS: no port.</summary>
+    public bool ShowsPort => _engine is not (DataEngines.Snowflake or DataEngines.CosmosDb or DataEngines.DynamoDb);
+
+    /// <summary>DynamoDB's tables are the region's: no database.</summary>
+    public bool ShowsDatabase => IsServer && _engine != DataEngines.DynamoDb;
 
     public string ServerLabel => _engine switch
     {
         DataEngines.Snowflake => Localizer.Get("msg.data.formAccount", "Account"),
+        DataEngines.CosmosDb => Localizer.Get("msg.data.formAccountEndpoint", "Account endpoint"),
+        DataEngines.DynamoDb => Localizer.Get("msg.data.formRegion", "Region"),
         DataEngines.Cassandra => Localizer.Get("msg.data.formContactPoints", "Contact points"),
         _ => Localizer.Get("msg.data.formServer", "Server"),
     };
@@ -1129,17 +1144,164 @@ public sealed class ConnectionFormViewModel : ObservableObject
         _ => Localizer.Get("msg.data.formDatabase", "Database"),
     };
 
-    public string PasswordLabel => UsesKeyPair ? Localizer.Get("msg.data.formPassphrase", "Passphrase") : Localizer.Get("msg.data.formPassword", "Password");
+    public string PasswordLabel => UsesKeyPair ? Localizer.Get("msg.data.formPassphrase", "Passphrase")
+        : _engine == DataEngines.CosmosDb ? Localizer.Get("msg.data.formAccountKey", "Account key")
+        : _engine == DataEngines.DynamoDb ? Localizer.Get("msg.data.formSecretAccessKey", "Secret access key")
+        : Localizer.Get("msg.data.formPassword", "Password");
+
+    public string UserLabel => _engine == DataEngines.DynamoDb ? Localizer.Get("msg.data.formAccessKeyId", "Access key ID") : Localizer.Get("msg.data.formUser", "User");
+
+    // ------------------------------------------------------------------ the sign-in (M70c)
+
+    /// <summary>Snowflake's browser sign-in (its connector's <c>externalbrowser</c>): its own, not a token of Azure's or AWS's.</summary>
+    public const string SnowflakeBrowser = "snowflakeBrowser";
+
+    /// <summary>The sign-ins an engine takes besides its own password (or key): Entra ID for Azure's, AWS IAM for AWS's.</summary>
+    private static IReadOnlyList<string> Methods(string engine) => engine switch
+    {
+        DataEngines.SqlServer or DataEngines.CosmosDb => [SignInMethods.AzureCli, SignInMethods.AzureBrowser, SignInMethods.AzureEnvironment],
+        DataEngines.PostgreSql or DataEngines.MySql => [SignInMethods.AzureCli, SignInMethods.AzureBrowser, SignInMethods.AzureEnvironment, SignInMethods.AwsProfile, SignInMethods.AwsEnvironment],
+        DataEngines.Redshift or DataEngines.DynamoDb => [SignInMethods.AwsProfile, SignInMethods.AwsEnvironment],
+        DataEngines.Snowflake => [SnowflakeBrowser],
+        _ => [],
+    };
+
+    private string MethodName(string? method) => method switch
+    {
+        SignInMethods.AzureCli => Localizer.Get("msg.data.signInAzureCli", "Azure CLI account (az login)"),
+        SignInMethods.AzureBrowser => Localizer.Get("msg.data.signInAzureBrowser", "Entra ID in the browser"),
+        SignInMethods.AzureEnvironment => Localizer.Get("msg.data.signInAzureEnvironment", "Azure environment or managed identity"),
+        SignInMethods.AwsProfile => Localizer.Get("msg.data.signInAwsProfile", "AWS CLI profile (keys, SSO or a role)"),
+        SignInMethods.AwsEnvironment => Localizer.Get("msg.data.signInAwsEnvironment", "AWS environment credentials or role"),
+        SnowflakeBrowser => Localizer.Get("msg.data.signInSnowflakeBrowser", "Browser sign-in (SSO)"),
+        _ => _engine switch
+        {
+            DataEngines.CosmosDb => Localizer.Get("msg.data.signInAccountKey", "Account key"),
+            DataEngines.DynamoDb => Localizer.Get("msg.data.signInAccessKey", "Access key"),
+            _ => Localizer.Get("msg.data.signInPassword", "User and password"),
+        },
+    };
+
+    /// <summary>The Authentication box's choices: the engine's own first, then its sign-ins.</summary>
+    public IReadOnlyList<string> Authentications => [MethodName(null), .. Methods(_engine).Select(MethodName)];
+
+    /// <summary>Whether the engine takes a sign-in of the cloud's (or a browser's) besides its own.</summary>
+    public bool ShowsAuthentication => Methods(_engine).Count > 0;
+
+    public string AuthenticationDisplay
+    {
+        get => MethodName(_signIn);
+        set => SignInMethod = Methods(_engine).FirstOrDefault(m => MethodName(m) == value);
+    }
+
+    /// <summary>A <see cref="SignInMethods"/> method, <see cref="SnowflakeBrowser"/>, or null for the engine's own password or key.</summary>
+    public string? SignInMethod
+    {
+        get => _signIn;
+        set
+        {
+            if (SetField(ref _signIn, value is not null && Methods(_engine).Contains(value) ? value : null))
+            {
+                OnSignInChanged();
+            }
+        }
+    }
+
+    private void OnSignInChanged()
+    {
+        OnPropertyChanged(nameof(Authentications));
+        OnPropertyChanged(nameof(AuthenticationDisplay));
+        OnPropertyChanged(nameof(ShowsAuthentication));
+        OnPropertyChanged(nameof(SignInMethod));
+        OnPropertyChanged(nameof(IsAzureSignIn));
+        OnPropertyChanged(nameof(IsAwsProfile));
+        OnPropertyChanged(nameof(ShowsRegion));
+        OnPropertyChanged(nameof(ShowsUser));
+        OnPropertyChanged(nameof(UsesPassword));
+        OnPropertyChanged(nameof(ShowsSavePassword));
+        OnPropertyChanged(nameof(ShowsIntegrated));
+        OnPropertyChanged(nameof(ShowsDatabase));
+        OnPropertyChanged(nameof(ShowsPort));
+        OnPropertyChanged(nameof(UserLabel));
+        OnPropertyChanged(nameof(PasswordLabel));
+        OnPropertyChanged(nameof(SupportsTunnel));
+        OnPropertyChanged(nameof(SignInHint));
+        OnTunnelChanged();
+    }
+
+    private bool IsCloudSignIn => _signIn is not null && _signIn != SnowflakeBrowser;
+
+    public bool IsAzureSignIn => _signIn is not null && SignInMethods.IsAzure(_signIn);
+
+    public bool IsAwsProfile => _signIn == SignInMethods.AwsProfile;
+
+    /// <summary>An AWS sign-in's region (RDS's token is signed for it); DynamoDB's is its server row.</summary>
+    public bool ShowsRegion => _signIn is not null && SignInMethods.IsAws(_signIn) && _engine != DataEngines.DynamoDb;
+
+    /// <summary>The AWS CLI's profile; empty: its default one.</summary>
+    public string Profile { get => _profile; set => SetField(ref _profile, value ?? string.Empty); }
+
+    /// <summary>The Entra ID tenant; empty: the account's own.</summary>
+    public string Tenant { get => _tenant; set => SetField(ref _tenant, value ?? string.Empty); }
+
+    /// <summary>The AWS region; empty: the profile's, or the environment's.</summary>
+    public string Region { get => _region; set => SetField(ref _region, value ?? string.Empty); }
+
+    public string? SignInHint => _signIn switch
+    {
+        null => null,
+        SnowflakeBrowser => Localizer.Get("msg.data.signInSnowflakeHint", "Snowflake's connector opens your browser to your identity provider when the connection opens; nothing is stored."),
+        _ when SignInMethods.IsAzure(_signIn) => Localizer.Get("msg.data.signInAzureHint", "A token is fetched before each connection, from the method chosen, and kept in memory only. The database must accept the account's Entra ID sign-in (PostgreSQL and MySQL: as the user above)."),
+        _ => Localizer.Get("msg.data.signInAwsHint", "A token is fetched before each connection from your AWS credentials, and kept in memory only. RDS and Aurora need IAM database authentication on, and the user above granted it (rds_iam)."),
+    };
+
+    /// <summary>The sign-in the connection uses; null for the engine's own password or key, and for Snowflake's browser sign-in (a keyword of its connection string).</summary>
+    public DataSignIn? BuildSignIn()
+    {
+        if (!IsCloudSignIn)
+        {
+            return null;
+        }
+
+        var region = _engine == DataEngines.DynamoDb ? Empty(_host) : Empty(_region);
+        return SignInMethods.IsAzure(_signIn!)
+            ? new DataSignIn(_signIn!, Tenant: Empty(_tenant))
+            : new DataSignIn(_signIn!, Profile: _signIn == SignInMethods.AwsProfile ? Empty(_profile) : null, Region: region);
+    }
+
+    /// <summary>Fills the sign-in's fields from a stored connection's (after <see cref="LoadConnectionString"/>).</summary>
+    public void SetSignIn(DataSignIn? signIn)
+    {
+        if (signIn is null)
+        {
+            return;
+        }
+
+        SignInMethod = signIn.Method;
+        Profile = signIn.Profile ?? string.Empty;
+        Tenant = signIn.Tenant ?? string.Empty;
+        Region = _engine == DataEngines.DynamoDb ? string.Empty : signIn.Region ?? string.Empty;
+    }
 
     public string FilePatterns => _engine == DataEngines.DuckDb ? "*.duckdb;*.ddb;*.db" : "*.db;*.sqlite;*.sqlite3;*.db3";
 
-    /// <summary>Through SSH or Kubernetes: not a file, and not Snowflake (a cloud service reached by its name over HTTPS).</summary>
-    public bool SupportsTunnel => IsServer && !IsSnowflake;
+    /// <summary>
+    /// Through SSH or Kubernetes: not a file, not a cloud service reached by its name over HTTPS (Snowflake, Cosmos DB,
+    /// DynamoDB), and not with a cloud sign-in (an RDS token is signed for the server's own name).
+    /// </summary>
+    public bool SupportsTunnel => IsServer && _engine is not (DataEngines.Snowflake or DataEngines.CosmosDb or DataEngines.DynamoDb) && !IsCloudSignIn;
 
     /// <summary>ClickHouse and Cassandra sign in without a user when the server allows it (ClickHouse's <c>default</c>).</summary>
-    private bool UserOptional => _engine is DataEngines.ClickHouse or DataEngines.Cassandra or DataEngines.MongoDb or DataEngines.Redis;
+    private bool UserOptional => _engine is DataEngines.ClickHouse or DataEngines.Cassandra or DataEngines.MongoDb or DataEngines.Redis or DataEngines.CosmosDb or DataEngines.DynamoDb;
 
-    public bool UsesPassword => IsServer && !(IsSqlServer && _integrated);
+    public bool UsesPassword => IsServer && !(IsSqlServer && _integrated) && _signIn is null;
+
+    /// <summary>The user row: not for Windows authentication or SQL Server's token, Cosmos DB, or an AWS sign-in to Redshift or DynamoDB (the IAM identity is the user).</summary>
+    public bool ShowsUser => IsServer && !(IsSqlServer && (_integrated || IsCloudSignIn)) && _engine != DataEngines.CosmosDb
+                             && !(_engine is DataEngines.Redshift or DataEngines.DynamoDb && IsCloudSignIn);
+
+    /// <summary>SQL Server's Windows authentication, unless it signs in with an Entra ID token.</summary>
+    public bool ShowsIntegrated => IsSqlServer && !IsCloudSignIn;
 
     /// <summary>Save the password: for the password box, or a connection string's password.</summary>
     public bool ShowsSavePassword => _useConnectionString || UsesPassword;
@@ -1162,6 +1324,7 @@ public sealed class ConnectionFormViewModel : ObservableObject
             if (SetField(ref _integrated, value))
             {
                 OnPropertyChanged(nameof(UsesPassword));
+                OnPropertyChanged(nameof(ShowsUser));
                 OnPropertyChanged(nameof(ShowsSavePassword));
             }
         }
@@ -1379,9 +1542,13 @@ public sealed class ConnectionFormViewModel : ObservableObject
         KeyFile = f.KeyFile ?? string.Empty;
         KeyPair = f.KeyFile is not null;
         Options = f.Options;
+        if (f.Browser)
+        {
+            SignInMethod = SnowflakeBrowser;
+        }
     }
 
-    private readonly record struct ConnectionFields(string? File, string? Host, string? Port, string? Database, string? User, bool Integrated, string Options, string? Warehouse = null, string? KeyFile = null);
+    private readonly record struct ConnectionFields(string? File, string? Host, string? Port, string? Database, string? User, bool Integrated, string Options, string? Warehouse = null, string? KeyFile = null, bool Browser = false);
 
     /// <summary>
     /// The fields <paramref name="connectionString"/> fills, or null when <see cref="BuildConnectionString"/> couldn't
@@ -1420,6 +1587,12 @@ public sealed class ConnectionFormViewModel : ObservableObject
             case DataEngines.Redis:
                 (file, host, port, database, user, integrated) = ([], ["host", "server"], ["port"], ["database"], ["user", "username", "user id"], []);
                 break;
+            case DataEngines.CosmosDb:
+                (file, host, port, database, user, integrated) = ([], ["accountendpoint"], [], ["database"], [], []);
+                break;
+            case DataEngines.DynamoDb:
+                (file, host, port, database, user, integrated) = ([], ["region"], [], [], ["accesskeyid"], []);
+                break;
             case DataEngines.SqlServer:
                 (file, host, port, database, user, integrated) = ([], ["server", "data source", "address", "addr", "network address"], [], ["database", "initial catalog"], ["user id", "uid", "user"], ["integrated security", "trusted_connection"]);
                 break;
@@ -1431,7 +1604,7 @@ public sealed class ConnectionFormViewModel : ObservableObject
                 break;
         }
 
-        string[] password = ["password", "pwd", "private_key_pwd"];
+        string[] password = ["password", "pwd", "private_key_pwd", "accountkey"];
         var values = new Dictionary<string[], string>();
         var options = new List<string>();
         foreach (var (key, value, text) in segments)
@@ -1479,7 +1652,8 @@ public sealed class ConnectionFormViewModel : ObservableObject
         // Snowflake: a key pair when the authenticator is snowflake_jwt with a key file; any other authenticator is
         // one the fields don't write.
         var privateKey = values.GetValueOrDefault(keyFile);
-        if (values.GetValueOrDefault(authenticator) is { } signIn && (!signIn.Equals("snowflake_jwt", StringComparison.OrdinalIgnoreCase) || privateKey is null))
+        var browser = values.GetValueOrDefault(authenticator) is { } external && external.Equals("externalbrowser", StringComparison.OrdinalIgnoreCase) && privateKey is null;
+        if (values.GetValueOrDefault(authenticator) is { } signIn && !browser && (!signIn.Equals("snowflake_jwt", StringComparison.OrdinalIgnoreCase) || privateKey is null))
         {
             return null;
         }
@@ -1502,20 +1676,20 @@ public sealed class ConnectionFormViewModel : ObservableObject
                 (server, serverPort) = (server[..comma].Trim(), server[(comma + 1)..].Trim());
             }
         }
-        else if (server is not null && (server.IndexOfAny([',', '/', ':']) >= 0))
+        else if (server is not null && engine != DataEngines.CosmosDb && (server.IndexOfAny([',', '/', ':']) >= 0))
         {
             // Several hosts, a socket, or host:port in the host.
             return null;
         }
 
         var userName = values.GetValueOrDefault(user);
-        var optional = engine is DataEngines.ClickHouse or DataEngines.Cassandra or DataEngines.Redis;
+        var optional = engine is DataEngines.ClickHouse or DataEngines.Cassandra or DataEngines.Redis or DataEngines.CosmosDb or DataEngines.DynamoDb;
         if (server is null || (isIntegrated ? userName is not null : userName is null && !optional))
         {
             return null;
         }
 
-        return new ConnectionFields(null, server, serverPort, values.GetValueOrDefault(database), userName, isIntegrated, string.Join(';', options), values.GetValueOrDefault(warehouse), privateKey);
+        return new ConnectionFields(null, server, serverPort, values.GetValueOrDefault(database), userName, isIntegrated, string.Join(';', options), values.GetValueOrDefault(warehouse), privateKey, browser);
     }
 
     /// <summary>
@@ -1735,10 +1909,26 @@ public sealed class ConnectionFormViewModel : ObservableObject
                 Add("Db", _database);
                 parts.Add("User=" + _user.Trim());
                 Add("Warehouse", _warehouse);
-                if (_keyPair)
+                if (_signIn == SnowflakeBrowser)
+                {
+                    parts.Add("Authenticator=externalbrowser");
+                }
+                else if (_keyPair)
                 {
                     parts.Add("Authenticator=snowflake_jwt");
                     parts.Add("Private_Key_File=" + _keyFile.Trim());
+                }
+
+                break;
+            case DataEngines.CosmosDb:
+                parts.Add("AccountEndpoint=" + host);
+                Add("Database", _database);
+                break;
+            case DataEngines.DynamoDb:
+                parts.Add("Region=" + host);
+                if (!IsCloudSignIn)
+                {
+                    Add("AccessKeyId", _user);
                 }
 
                 break;
@@ -1761,7 +1951,11 @@ public sealed class ConnectionFormViewModel : ObservableObject
                     parts.Add("Database=" + db);
                 }
 
-                parts.Add(_integrated ? "Integrated Security=true" : "User ID=" + _user.Trim());
+                if (!IsCloudSignIn)
+                {
+                    parts.Add(_integrated ? "Integrated Security=true" : "User ID=" + _user.Trim());
+                }
+
                 break;
             case DataEngines.PostgreSql or DataEngines.Redshift:
                 parts.Add("Host=" + host);
@@ -1775,7 +1969,11 @@ public sealed class ConnectionFormViewModel : ObservableObject
                     parts.Add("Database=" + pgDb);
                 }
 
-                parts.Add("Username=" + _user.Trim());
+                if (ShowsUser)
+                {
+                    parts.Add("Username=" + _user.Trim());
+                }
+
                 break;
             default:
                 parts.Add("Server=" + host);
@@ -1808,8 +2006,14 @@ public sealed class ConnectionFormViewModel : ObservableObject
     public string? Validate() =>
         _useConnectionString ? (_connectionString.Trim().Length == 0 ? Localizer.Get("msg.data.enterAConnectionString", "Enter a connection string.") : ValidateTunnel())
         : IsFile ? (_file.Trim().Length == 0 ? Localizer.Get("msg.data.chooseTheDatabaseFile", "Choose the database file.") : null)
-        : _host.Trim().Length == 0 && !IsKubernetesTunnel ? (IsSnowflake ? Localizer.Get("msg.data.enterTheAccount", "Enter the account: its identifier, such as myorg-account1.") : Localizer.Get("msg.data.enterTheServer", "Enter the server."))
-        : UsesPassword && !UserOptional && _user.Trim().Length == 0 ? Localizer.Get("msg.data.enterTheUserName", "Enter the user name.")
+        : _host.Trim().Length == 0 && !IsKubernetesTunnel ? _engine switch
+        {
+            DataEngines.Snowflake => Localizer.Get("msg.data.enterTheAccount", "Enter the account: its identifier, such as myorg-account1."),
+            DataEngines.CosmosDb => Localizer.Get("msg.data.enterTheAccountEndpoint", "Enter the account's endpoint, such as https://contoso.documents.azure.com:443/."),
+            DataEngines.DynamoDb => Localizer.Get("msg.data.enterTheRegion", "Enter the region, such as eu-west-1."),
+            _ => Localizer.Get("msg.data.enterTheServer", "Enter the server."),
+        }
+        : ShowsUser && (UsesPassword || _signIn is not null) && !UserOptional && _user.Trim().Length == 0 ? Localizer.Get("msg.data.enterTheUserName", "Enter the user name.")
         : UsesKeyPair && _keyFile.Trim().Length == 0 ? Localizer.Get("msg.data.chooseThePrivateKeyFile", "Choose the key pair's private key file (.p8).")
         : ValidateTunnel();
 

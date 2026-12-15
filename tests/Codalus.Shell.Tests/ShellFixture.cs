@@ -74,6 +74,13 @@ internal sealed class ShellFixture : IAsyncDisposable
         // Hosting tokens stay in this process: the tests never touch the OS credential store (M13b).
         Environment.SetEnvironmentVariable(Codalus.Platform.Credentials.CredentialStore.EnvironmentVariable, "memory");
 
+        // The machine's Azure CLI and AWS CLI sign-ins stay out (M70c): the Database Explorer's cloud nodes come from the
+        // test's own folders, and the data host never reaches a real cloud.
+        Environment.SetEnvironmentVariable("AZURE_CONFIG_DIR", Path.Combine(userData, "azure"));
+        Environment.SetEnvironmentVariable("AWS_CONFIG_FILE", Path.Combine(userData, "aws", "config"));
+        Environment.SetEnvironmentVariable("AWS_SHARED_CREDENTIALS_FILE", Path.Combine(userData, "aws", "credentials"));
+        Environment.SetEnvironmentVariable("AWS_ACCESS_KEY_ID", null);
+
         // Programs run and debug with their output in the IDE: Windows' default console windows would open on the
         // desktop and keep the output from the tests (a test that wants them sets the settings).
         // A first-run fixture (M46) starts on an empty user data folder, as a new install does.

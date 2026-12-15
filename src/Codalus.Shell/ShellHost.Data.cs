@@ -28,6 +28,9 @@ public sealed partial class ShellHost
     private int _queryNumber;
     private HashSet<string> _treeConnections = [];
 
+    /// <summary>The Azure and AWS sign-ins the tree's cloud nodes show (M70c): a new one (az login, a new profile) rebuilds it.</summary>
+    private string _treeClouds = string.Empty;
+
     public DataService Data { get; private set; } = null!;
 
     public DatabaseExplorerViewModel DbExplorer { get; private set; } = null!;
@@ -161,12 +164,14 @@ public sealed partial class ShellHost
     private void SyncDataTree()
     {
         var ids = Data.Connections.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-        if (ids.SetEquals(_treeConnections) && DbExplorer.Roots.Count > 0 || ids.Count == 0 && _treeConnections.Count == 0 && DbExplorer.HasMessage)
+        var clouds = CloudAccounts.HasAzureCli() + "|" + string.Join(',', CloudAccounts.AwsProfiles()) + "|" + (Environment.GetEnvironmentVariable("AWS_ACCESS_KEY_ID") is { Length: > 0 });
+        if (clouds == _treeClouds && (ids.SetEquals(_treeConnections) && DbExplorer.Roots.Count > 0 || ids.Count == 0 && _treeConnections.Count == 0 && DbExplorer.HasMessage))
         {
             return;
         }
 
         _treeConnections = ids;
+        _treeClouds = clouds;
         DbExplorer.Roots.Clear();
         foreach (var connection in Data.UserConnections)
         {
@@ -185,7 +190,98 @@ public sealed partial class ShellHost
             DbExplorer.Roots.Add(group);
         }
 
+        AddCloudNodes();
         DbExplorer.Message = DbExplorer.Roots.Count == 0 ? Localizer.Get("msg.data.noConnectionsYet", "No connections yet. Add one, or open a solution whose appsettings files or user secrets have connection strings.") : null;
+    }
+
+    // ------------------------------------------------------------------ Azure and AWS (M70c)
+
+    /// <summary>
+    /// Azure (the Azure CLI's account) when the Azure CLI is set up here, and AWS (a node per AWS CLI profile, and the
+    /// environment's credentials when set) when the AWS CLI is: each lists, when expanded, the subscriptions or regions
+    /// with their databases, a click from a connection.
+    /// </summary>
+    private void AddCloudNodes()
+    {
+        if (CloudAccounts.HasAzureCli())
+        {
+            var signIn = new DataSignIn(SignInMethods.AzureCli);
+            DbExplorer.Roots.Add(new DbNodeViewModel(DbNodeKinds.Group, "Azure", "cloud", n => LoadCloudAsync(n, signIn, "Azure"))
+            {
+                Description = Localizer.Get("msg.data.cloudAzureCli", "Azure CLI account"),
+                Tooltip = Localizer.Get("msg.data.cloudAzureTooltip", "The SQL databases, PostgreSQL and MySQL servers and Cosmos DB accounts of the Azure CLI account's subscriptions"),
+            });
+        }
+
+        var profiles = CloudAccounts.AwsProfiles();
+        var environment = Environment.GetEnvironmentVariable("AWS_ACCESS_KEY_ID") is { Length: > 0 };
+        if (profiles.Count == 0 && !environment)
+        {
+            return;
+        }
+
+        var aws = new DbNodeViewModel(DbNodeKinds.Group, "AWS", "cloud")
+        {
+            Tooltip = Localizer.Get("msg.data.cloudAwsTooltip", "The RDS and Aurora databases, Redshift clusters and workgroups and DynamoDB tables of every region the account has enabled"),
+        };
+        foreach (var profile in profiles)
+        {
+            var signIn = new DataSignIn(SignInMethods.AwsProfile, Profile: profile);
+            aws.Children.Add(new DbNodeViewModel(DbNodeKinds.Group, profile, "cloud", n => LoadCloudAsync(n, signIn, "AWS · " + profile))
+            {
+                Description = Localizer.Get("msg.data.cloudAwsProfile", "AWS CLI profile"),
+            });
+        }
+
+        if (environment)
+        {
+            var signIn = new DataSignIn(SignInMethods.AwsEnvironment);
+            aws.Children.Add(new DbNodeViewModel(DbNodeKinds.Group, Localizer.Get("msg.data.cloudAwsEnvironment", "Environment credentials"), "cloud", n => LoadCloudAsync(n, signIn, "AWS"))
+            {
+                Description = "AWS_ACCESS_KEY_ID",
+            });
+        }
+
+        aws.IsExpanded = true;
+        DbExplorer.Roots.Add(aws);
+    }
+
+    /// <summary>A sign-in's subscriptions or regions, each with its databases; what it couldn't list, as messages.</summary>
+    private async Task LoadCloudAsync(DbNodeViewModel node, DataSignIn signIn, string source)
+    {
+        var found = await Data.CloudDiscoverAsync(signIn, CancellationToken.None).ConfigureAwait(true);
+        node.Children.Clear();
+        foreach (var group in found.Groups)
+        {
+            var child = new DbNodeViewModel(DbNodeKinds.Group, group.Name, "folder")
+            {
+                Description = Localizer.Format("msg.data.cloudDatabaseCount", "{0:N0} databases", group.Databases.Length),
+                Tooltip = group.Id,
+            };
+            foreach (var database in group.Databases)
+            {
+                var connection = Data.CloudConnection(database, source + " · " + group.Name);
+                child.Children.Add(new DbNodeViewModel(DbNodeKinds.Connection, database.Name, "database", LoadConnectionAsync)
+                {
+                    ConnectionId = connection.Id,
+                    Description = database.Kind + (database.SignIn is null ? " · " + Localizer.Get("msg.data.cloudPassword", "password") : string.Empty),
+                    Tooltip = ConnectionDiscovery.Mask(database.ConnectionString),
+                });
+            }
+
+            child.IsExpanded = found.Groups.Length == 1;
+            node.Children.Add(child);
+        }
+
+        foreach (var error in found.Errors)
+        {
+            node.Children.Add(DbNodeViewModel.Placeholder(error));
+        }
+
+        if (node.Children.Count == 0)
+        {
+            node.Children.Add(DbNodeViewModel.Placeholder(Localizer.Get("msg.data.cloudNothingFound", "No databases this sign-in can see.")));
+        }
     }
 
     private DbNodeViewModel ConnectionNode(DataConnection connection) =>
@@ -199,6 +295,12 @@ public sealed partial class ShellHost
     private async Task LoadConnectionAsync(DbNodeViewModel node)
     {
         var connection = Data.Find(node.ConnectionId!) ?? throw new InvalidOperationException("The connection no longer exists.");
+        if (connection.Id.StartsWith("cloud:", StringComparison.Ordinal) && connection.SignIn is null)
+        {
+            // An RDS database without IAM authentication: its password goes in the form, as one of the user's.
+            throw new InvalidOperationException(Localizer.Get("msg.data.cloudNeedsPassword", "This database signs in with its password: use Copy to My Connections and enter it there."));
+        }
+
         var info = await EnsureConnectedAsync(connection).ConfigureAwait(true);
         node.Description = DatabaseEngines.DisplayName(connection.Engine) + " " + info.ServerVersion + (connection.Source is { } source ? " · " + source : string.Empty) + (connection.Tunnel is { } tunnel ? " · " + tunnel.Display : string.Empty);
         node.Children.Clear();
@@ -449,6 +551,7 @@ public sealed partial class ShellHost
     public void ShowDatabaseExplorer()
     {
         DiscoverConnections();
+        SyncDataTree();
         Layout.ShowToolWindow(DatabaseExplorerViewModel.ToolWindowId, focus: true);
     }
 
@@ -462,6 +565,7 @@ public sealed partial class ShellHost
             form.LoadConnectionString(existing.ConnectionString);
             form.SavePassword = existing.SavePassword;
             form.SetTunnel(existing.Tunnel);
+            form.SetSignIn(existing.SignIn);
             _ = LoadPasswordAsync(form);
         }
 
@@ -500,7 +604,7 @@ public sealed partial class ShellHost
         var connectionString = form.UsesPassword && form.Password.Length > 0 ? DataService.WithPassword(form.BuildConnectionString(), form.Password) : form.BuildConnectionString();
         try
         {
-            var result = await Data.TestAsync(form.Engine, connectionString, CancellationToken.None, form.BuildTunnel()).ConfigureAwait(true);
+            var result = await Data.TestAsync(form.Engine, connectionString, CancellationToken.None, form.BuildTunnel(), form.BuildSignIn()).ConfigureAwait(true);
             return result.Succeeded ? Localizer.Format("msg.data.connectedEngineVersion", "Connected: {0} {1}.", DatabaseEngines.DisplayName(form.Engine), result.ServerVersion) : Localizer.Format("msg.data.couldntConnect", "Couldn't connect: {0}", result.Error);
         }
         catch (Exception ex) when (ex is InvalidOperationException or Rpc.JsonRpcRemoteException or Rpc.JsonRpcConnectionLostException)
@@ -511,9 +615,11 @@ public sealed partial class ShellHost
 
     private async Task SaveConnectionAsync(ConnectionFormViewModel form)
     {
-        var connection = new DataConnection(form.Id, form.DefaultName(), form.Engine, form.BuildConnectionString(), form.SavePassword, Tunnel: form.BuildTunnel());
+        var connection = new DataConnection(form.Id, form.DefaultName(), form.Engine, form.BuildConnectionString(), form.SavePassword, Tunnel: form.BuildTunnel(), SignIn: form.BuildSignIn());
         // An emptied box removes the password; before an edited one's password is loaded (or when it can't be), keeps it.
-        await Data.SaveAsync(connection, form.Password.Length > 0 ? form.Password : form.PasswordIsLoaded ? string.Empty : null, CancellationToken.None).ConfigureAwait(true);
+        // A sign-in (a token, or Snowflake's browser) has none: a password saved before goes.
+        var password = form.SignInMethod is not null ? string.Empty : form.Password.Length > 0 ? form.Password : form.PasswordIsLoaded ? string.Empty : null;
+        await Data.SaveAsync(connection, password, CancellationToken.None).ConfigureAwait(true);
         _treeConnections.Clear();
         SyncDataTree();
         if (Layout.FindDocument<ConnectionFormDocument>("data.connection:" + form.Id) is { } document)
@@ -592,6 +698,7 @@ public sealed partial class ShellHost
         form.Engine = connection.Engine;
         form.Name = connection.Name;
         form.LoadConnectionString(connectionString);
+        form.SetSignIn(connection.SignIn);
         form.Password = password ?? string.Empty;
     }
 

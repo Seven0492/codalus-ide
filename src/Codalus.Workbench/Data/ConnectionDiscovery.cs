@@ -17,8 +17,10 @@ public static class DatabaseEngines
     public const string Cassandra = "cassandra";
     public const string MongoDb = "mongodb";
     public const string Redis = "redis";
+    public const string CosmosDb = "cosmosdb";
+    public const string DynamoDb = "dynamodb";
 
-    public static IReadOnlyList<string> All { get; } = [SqlServer, PostgreSql, MySql, Sqlite, DuckDb, ClickHouse, Redshift, Snowflake, Cassandra, MongoDb, Redis];
+    public static IReadOnlyList<string> All { get; } = [SqlServer, PostgreSql, MySql, Sqlite, DuckDb, ClickHouse, Redshift, Snowflake, Cassandra, MongoDb, Redis, CosmosDb, DynamoDb];
 
     public static string DisplayName(string? engine) => engine switch
     {
@@ -33,6 +35,8 @@ public static class DatabaseEngines
         Cassandra => "Apache Cassandra",
         MongoDb => "MongoDB",
         Redis => "Redis",
+        CosmosDb => "Azure Cosmos DB",
+        DynamoDb => "Amazon DynamoDB",
         _ => "Unknown",
     };
 
@@ -47,10 +51,10 @@ public static class DatabaseEngines
     /// MongoDB's are transactional on a replica set or a sharded cluster only, which the host tells when it previews them;
     /// Redis's run in one MULTI/EXEC, which applies them all but doesn't roll back one that fails.
     /// </summary>
-    public static bool Transactional(string? engine) => engine is not (Cassandra or ClickHouse or MongoDb or Redis);
+    public static bool Transactional(string? engine) => engine is not (Cassandra or ClickHouse or MongoDb or Redis or CosmosDb or DynamoDb);
 
-    /// <summary>Engines of documents or keys rather than tables of rows (ADR 0131).</summary>
-    public static bool IsDocuments(string? engine) => engine is MongoDb;
+    /// <summary>Engines of documents or keys rather than tables of rows (ADR 0131): MongoDB's, Cosmos DB's and DynamoDB's items show beside their JSON.</summary>
+    public static bool IsDocuments(string? engine) => engine is MongoDb or CosmosDb or DynamoDb;
 
     /// <summary>Whether a connection string is a URL (MongoDB's <c>mongodb://</c>, Redis's <c>redis://</c>) rather than keywords.</summary>
     public static bool IsUrl(string connectionString) =>
@@ -107,6 +111,16 @@ public static class DatabaseEngines
         if (keys.ContainsKey("account"))
         {
             return Snowflake;
+        }
+
+        if (keys.ContainsKey("accountendpoint"))
+        {
+            return CosmosDb;
+        }
+
+        if (keys.ContainsKey("accesskeyid") || (keys.ContainsKey("region") && !keys.ContainsKey("host") && !keys.ContainsKey("server")))
+        {
+            return DynamoDb;
         }
 
         if (keys.ContainsKey("contact points") || keys.ContainsKey("contactpoints") || keys.ContainsKey("keyspace"))

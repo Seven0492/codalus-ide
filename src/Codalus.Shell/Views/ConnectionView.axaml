@@ -23,6 +23,32 @@
         <TextBlock Text="{l:T connection.connectionString}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
         <TextBox Grid.Column="1" Text="{Binding ConnectionString}" AutomationProperties.Name="{l:T connection.connectionString}" PlaceholderText="{l:T connection.serverLocalhostDatabaseShopUserId}" />
       </Grid>
+      <StackPanel Spacing="8" IsVisible="{Binding ShowsAuthentication}">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{l:T connection.authentication}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <ComboBox x:Name="AuthenticationBox" Grid.Column="1" ItemsSource="{Binding Authentications}" SelectedItem="{Binding AuthenticationDisplay}" MinWidth="320" AutomationProperties.Name="{l:T connection.authentication}" />
+        </Grid>
+        <Grid IsVisible="{Binding IsAzureSignIn}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{l:T connection.tenant}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBox Grid.Column="1" Text="{Binding Tenant}" PlaceholderText="{l:T connection.theAccountSOwnTenant}" AutomationProperties.Name="{l:T connection.tenant}" />
+        </Grid>
+        <Grid IsVisible="{Binding IsAwsProfile}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{l:T connection.profile}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBox Grid.Column="1" Text="{Binding Profile}" PlaceholderText="{l:T connection.theDefaultProfile}" AutomationProperties.Name="{l:T connection.awsProfile}" />
+        </Grid>
+        <Grid IsVisible="{Binding ShowsRegion}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{l:T connection.region}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBox Grid.Column="1" Text="{Binding Region}" PlaceholderText="{l:T connection.theProfileSRegion}" AutomationProperties.Name="{l:T connection.awsRegion}" />
+        </Grid>
+        <Grid IsVisible="{Binding SignInHint, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="1" Classes="muted" TextWrapping="Wrap" Text="{Binding SignInHint}" />
+        </Grid>
+      </StackPanel>
       <StackPanel Spacing="8" IsVisible="{Binding UseFields}">
         <Grid IsVisible="{Binding IsFile}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -36,7 +62,7 @@
           <TextBlock Grid.Column="2" Text="{l:T connection.port}" Classes="muted" VerticalAlignment="Center" Margin="12,0" IsVisible="{Binding ShowsPort}" />
           <TextBox Grid.Column="3" Width="90" Text="{Binding Port}" PlaceholderText="{l:T connection.default}" AutomationProperties.Name="{l:T connection.port}" IsVisible="{Binding ShowsPort}" />
         </Grid>
-        <Grid IsVisible="{Binding IsServer}">
+        <Grid IsVisible="{Binding ShowsDatabase}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
           <TextBlock Text="{Binding DatabaseLabel}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
           <TextBox Grid.Column="1" Text="{Binding Database}" PlaceholderText="{l:T connection.theServerSDefault}" AutomationProperties.Name="{Binding DatabaseLabel}" />
@@ -47,16 +73,19 @@
           <TextBox Grid.Column="1" Text="{Binding Warehouse}" PlaceholderText="{l:T connection.theUserSDefaultWarehouse}" AutomationProperties.Name="{l:T connection.warehouse}" />
           <CheckBox Grid.Row="1" Grid.Column="1" Content="{l:T connection.signInWithAKeyPair}" IsChecked="{Binding KeyPair}" />
         </Grid>
-        <Grid IsVisible="{Binding IsSqlServer}">
+        <Grid IsVisible="{Binding ShowsIntegrated}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
           <CheckBox Grid.Column="1" Content="{l:T connection.windowsAuthenticationIntegratedSecurity}" IsChecked="{Binding Integrated}" />
         </Grid>
-        <Grid RowDefinitions="Auto,Auto" RowSpacing="8" IsVisible="{Binding UsesPassword}">
+        <Grid IsVisible="{Binding ShowsUser}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-          <TextBlock Text="{l:T connection.user}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
-          <TextBox Grid.Column="1" Text="{Binding User}" AutomationProperties.Name="{l:T connection.userName}" />
-          <TextBlock Grid.Row="1" Text="{Binding PasswordLabel}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
-          <TextBox Grid.Row="1" Grid.Column="1" Classes="revealPasswordButton" Text="{Binding Password}" PasswordChar="●" AutomationProperties.Name="{Binding PasswordLabel}" />
+          <TextBlock Text="{Binding UserLabel}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBox Grid.Column="1" Text="{Binding User}" AutomationProperties.Name="{Binding UserLabel}" />
+        </Grid>
+        <Grid IsVisible="{Binding UsesPassword}">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding PasswordLabel}" Classes="muted" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBox Grid.Column="1" Classes="revealPasswordButton" Text="{Binding Password}" PasswordChar="●" AutomationProperties.Name="{Binding PasswordLabel}" />
         </Grid>
         <Grid IsVisible="{Binding UsesKeyPair}">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="connectionLabel" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
