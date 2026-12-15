@@ -1879,6 +1879,13 @@ Windows and macOS get the tests that need no engine.
 - **M70a**, SQL engines: DuckDB, ClickHouse, Redshift, Snowflake (password and key pair), Cassandra.
 - **M70b**: MongoDB and Redis, with a shared JSON document view and editing.
 - **M70c**, cloud: Entra ID and AWS sign-in, Cosmos DB, DynamoDB, Snowflake's browser sign-in.
+  M70c's own choices (skill `grill-me`, 2026-12-15):
+  - Each connection picks its sign-in method in the form's Authentication box: the Azure CLI's account or an AWS profile (the `aws` CLI's, SSO included), a browser sign-in, or the environment's credentials and a managed identity. It always uses the method it shows, and an error names it. Tokens are fetched before each connection and never stored.
+  - Every engine that has a cloud sign-in gets it: Entra ID for SQL Server and Azure SQL, Azure Database for PostgreSQL and for MySQL, and Cosmos DB; AWS IAM for RDS and Aurora PostgreSQL and MySQL, Redshift (provisioned and Serverless) and DynamoDB.
+  - Cosmos DB is its NoSQL API: databases and containers in the explorer, Cosmos SQL in the query editor with the request charge shown, documents in M70b's grid and JSON pane, edits by id and partition key. Cosmos DB for MongoDB and for Apache Cassandra connect through those engines; Gremlin and Table aren't covered.
+  - DynamoDB's query editor takes PartiQL, run with paging; a statement that would scan a whole table says so first. Tables show with their keys and indexes, items open in the grid and JSON pane, and edits go through PutItem, UpdateItem and DeleteItem with the commands shown first.
+  - The Database Explorer gets Azure and AWS nodes per signed-in account. The Azure node lists subscriptions and, in each, SQL servers and databases, PostgreSQL and MySQL flexible servers and Cosmos DB accounts (Azure Resource Manager). The AWS node lists every enabled region and, in each, RDS and Aurora instances, Redshift clusters and Serverless workgroups, and DynamoDB tables. Each item connects with a click. Listing only reads.
+  - Tests run Cosmos DB's Linux emulator and DynamoDB Local in containers, and use stand-ins for Azure Resource Manager, the AWS APIs and the `az` and `aws` CLIs.
 - **M70d**: schema compare.
 
 **Scope.**
