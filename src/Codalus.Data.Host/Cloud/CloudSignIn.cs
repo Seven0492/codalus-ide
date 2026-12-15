@@ -33,7 +33,7 @@ internal static class CloudSignIn
     {
         if (!SignInMethods.IsAzure(signIn.Method))
         {
-            throw new ArgumentException($"This engine signs in with Entra ID, not '{Describe(signIn)}'.");
+            throw new CloudSignInException($"This engine signs in with Entra ID, not '{Describe(signIn)}'.");
         }
 
         if (AzureCredentialOverride is { } stand)
@@ -79,7 +79,7 @@ internal static class CloudSignIn
     {
         if (!SignInMethods.IsAws(signIn.Method))
         {
-            throw new ArgumentException($"This engine signs in with AWS, not '{Describe(signIn)}'.");
+            throw new CloudSignInException($"This engine signs in with AWS, not '{Describe(signIn)}'.");
         }
 
         if (AwsCredentialOverride is { } stand)
