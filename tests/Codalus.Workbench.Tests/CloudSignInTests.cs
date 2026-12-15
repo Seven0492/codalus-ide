@@ -130,6 +130,23 @@ public sealed class CloudSignInTests : IDisposable
     }
 
     [Fact]
+    public async Task A_Redshift_connection_keeps_one_data_source_as_its_temporary_password_changes()
+    {
+        var engine = new RedshiftEngine();
+        const string server = "Host=contoso.abc123.eu-west-1.redshift.amazonaws.com;Port=5439;Database=dev;Username=IAM:ann";
+        await engine.ReleaseAsync(server);
+        var before = RedshiftEngine.SourceCount;
+        await using (engine.Create(server + ";Password=first", null))
+        await using (engine.Create(server + ";Password=second", null))
+        {
+            Assert.Equal(before + 1, RedshiftEngine.SourceCount);
+        }
+
+        await engine.ReleaseAsync("Host=CONTOSO.abc123.eu-west-1.redshift.amazonaws.com;Port=5439;Username=other");
+        Assert.Equal(before, RedshiftEngine.SourceCount);
+    }
+
+    [Fact]
     public void A_signed_in_connection_asks_for_no_password_and_cloud_keys_are_passwords()
     {
         var signedIn = new DataConnection("a", "a", DataEngines.PostgreSql, "Host=h;Username=ann", SignIn: new DataSignIn(SignInMethods.AzureCli));

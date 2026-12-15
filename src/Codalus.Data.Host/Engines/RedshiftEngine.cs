@@ -83,27 +83,51 @@ internal sealed class RedshiftEngine : PostgresEngine
         return null;
     }
 
+    /// <summary>
+    /// A data source per connection string without its password, which <see cref="s_passwords"/> gives when a connection
+    /// opens: an IAM sign-in's password changes every hour, and a source per password would never be let go.
+    /// </summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, NpgsqlDataSource> s_sources = new(StringComparer.Ordinal);
 
-    public override DbConnection Create(string connectionString, string? database) =>
-        s_sources.GetOrAdd(Builder(connectionString, database).ConnectionString, text =>
-        {
-            var builder = new NpgsqlDataSourceBuilder(text);
-            builder.ConfigureTypeLoading(types => types.EnableTypeLoading(false));
-            return builder.Build();
-        }).CreateConnection();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> s_passwords = new(StringComparer.Ordinal);
 
-    /// <summary>Disposes the sources of every database of the connection (the explorer opens one per database).</summary>
+    /// <summary>How many data sources are kept (tests).</summary>
+    internal static int SourceCount => s_sources.Count;
+
+    public override DbConnection Create(string connectionString, string? database)
+    {
+        var builder = Builder(connectionString, database);
+        var password = builder.Password ?? string.Empty;
+        builder.Password = null;
+        var key = builder.ConnectionString;
+        s_passwords[key] = password;
+        return s_sources.GetOrAdd(key, text =>
+        {
+            var source = new NpgsqlDataSourceBuilder(text);
+            source.ConfigureTypeLoading(types => types.EnableTypeLoading(false));
+            source.UsePasswordProvider(_ => s_passwords[text], (_, _) => ValueTask.FromResult(s_passwords[text]));
+            return source.Build();
+        }).CreateConnection();
+    }
+
+    /// <summary>Disposes the sources of every database and user of the connection's server (the explorer opens one per database).</summary>
     public override async Task ReleaseAsync(string connectionString)
     {
-        var server = Builder(connectionString, "-").ConnectionString;
-        foreach (var key in s_sources.Keys.Where(k => Builder(k, "-").ConnectionString == server).ToList())
+        var server = Server(connectionString);
+        foreach (var key in s_sources.Keys.Where(k => Server(k) == server).ToList())
         {
             if (s_sources.TryRemove(key, out var source))
             {
+                s_passwords.TryRemove(key, out _);
                 await source.DisposeAsync().ConfigureAwait(false);
             }
         }
+    }
+
+    private static (string?, int) Server(string connectionString)
+    {
+        var builder = Builder(connectionString, null);
+        return (builder.Host?.ToLowerInvariant(), builder.Port);
     }
 
     /// <summary>Npgsql's key information reads <c>pg_index</c> in ways Redshift doesn't have.</summary>
