@@ -71,8 +71,12 @@ Last verified: 2026-12-15 (M70a: the data host's new drivers and their 47 packag
 | SharpCompress, ZstdSharp.Port (transitive via MongoDB.Driver: wire compression) | 0.48.1 / 0.7.3 | MIT | data host |
 | Snappier (transitive via MongoDB.Driver: wire compression) | 1.3.1 | BSD-3-Clause | data host |
 | StackExchange.Redis, RESPite (Stack Exchange) | 3.5.0 | MIT | data host (Redis, M70b) |
+| AWSSDK.Core, .DynamoDBv2, .EC2, .RDS, .Redshift, .RedshiftServerless, .SecurityToken, .SSO, .SSOOIDC, .Extensions.Numerics (Amazon Web Services, the AWS SDK for .NET) | 4.1.4 / 4.1.0.8 / 4.1.9.1 / 4.1.3.4 / 4.1.1.5 / 4.1.2.4 / 4.1.3.4 / 4.1.0.8 / 4.1.0.8 / 4.1.0 | Apache-2.0 | data host (AWS sign-in, DynamoDB, the AWS node, M70c; Snowflake.Data's stages) |
+| Azure.Identity (Microsoft) | 1.21.0 | MIT | data host (Entra ID sign-in, M70c) |
+| Microsoft.Azure.Cosmos (Microsoft; its closed native query planner, `ServiceInterop.dll` and `libQueryPlanInterop.so`, excluded with `ExcludeAssets="native"` and not shipped) | 3.65.0 | MIT | data host (Cosmos DB, M70c) |
+| Microsoft.Bcl.HashCode (transitive via Microsoft.Azure.Cosmos) | 1.1.0 | MIT | data host |
 | Mono.Unix (and its native `libMono.Unix`) | 7.1.0-final.1.21458.1 | MIT | data host (Snowflake.Data's file permissions on Linux and macOS) |
-| AWSSDK.Core, AWSSDK.S3; Google.Apis, .Apis.Auth, .Apis.Core, .Apis.Storage.v1, Google.Cloud.Storage.V1 (transitive via Snowflake.Data: its stages) | 4.0.100.8 / 4.0.101.4; 1.74.0 / 1.74.0.4115 / 4.15.0 | Apache-2.0 | data host |
+| AWSSDK.S3; Google.Apis, .Apis.Auth, .Apis.Core, .Apis.Storage.v1, Google.Cloud.Storage.V1 (transitive via Snowflake.Data: its stages) | 4.0.101.4; 1.74.0 / 1.74.0.4115 / 4.15.0 | Apache-2.0 | data host |
 | Google.Api.Gax, Google.Api.Gax.Rest (transitive via Snowflake.Data) | 4.13.1 | BSD-3-Clause | data host |
 | Azure.Core, Azure.Storage.Blobs, Azure.Storage.Common, System.ClientModel, System.Memory.Data (transitive via Snowflake.Data) | 1.55.0 / 12.29.1 / 12.28.0 / 1.11.0 / 10.0.3 | MIT | data host |
 | BouncyCastle.Cryptography (Legion of the Bouncy Castle) | 2.7.0 | MIT | data host (Snowflake.Data's key pairs) |
