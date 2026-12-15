@@ -128,6 +128,17 @@ public static class SignInMethods
     public static bool IsAzure(string method) => method is AzureCli or AzureBrowser or AzureEnvironment;
 
     public static bool IsAws(string method) => method is AwsProfile or AwsEnvironment;
+
+    /// <summary>How a sign-in reads in a connection's description and errors: "Azure CLI", "AWS profile dev (eu-west-1)".</summary>
+    public static string Describe(DataSignIn signIn) => signIn.Method switch
+    {
+        AzureCli => "Azure CLI",
+        AzureBrowser => "Entra ID in the browser",
+        AzureEnvironment => "Azure environment or managed identity",
+        AwsProfile => "AWS profile " + (signIn.Profile ?? "default"),
+        AwsEnvironment => "AWS environment credentials",
+        _ => signIn.Method,
+    } + (signIn.Tenant is { Length: > 0 } tenant ? " (tenant " + tenant + ")" : string.Empty) + (signIn.Region is { Length: > 0 } region ? " (" + region + ")" : string.Empty);
 }
 
 /// <summary>

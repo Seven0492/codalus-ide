@@ -56,9 +56,10 @@ public static class DataHostLaunch
 /// A database connection. The user's own are kept in the state folder without their password (<see cref="SavePassword"/>:
 /// it is in the OS credential store); the solution's (<see cref="Source"/> set: an appsettings file, user secrets or an
 /// Aspire AppHost) are read from where they are each time and never stored. A user connection can go through a
-/// <see cref="Tunnel"/> (SSH or Kubernetes, ADR 0121).
+/// <see cref="Tunnel"/> (SSH or Kubernetes, ADR 0121), and sign in to Azure or AWS (<see cref="SignIn"/>, M70c): a token
+/// fetched before each connect from the method it names, never stored.
 /// </summary>
-public sealed record DataConnection(string Id, string Name, string Engine, string ConnectionString, bool SavePassword = false, string? Source = null, string? Project = null, DataTunnel? Tunnel = null)
+public sealed record DataConnection(string Id, string Name, string Engine, string ConnectionString, bool SavePassword = false, string? Source = null, string? Project = null, DataTunnel? Tunnel = null, DataSignIn? SignIn = null)
 {
     [JsonIgnore]
     public bool IsDiscovered => Source is not null;
@@ -67,7 +68,8 @@ public sealed record DataConnection(string Id, string Name, string Engine, strin
     public string Label => Source is null ? Name : $"{Name} ({Source})";
 
     [JsonIgnore]
-    public string Description => DatabaseEngines.DisplayName(Engine) + " · " + ConnectionDiscovery.Mask(ConnectionString) + (Tunnel is { } tunnel ? " · " + tunnel.Display : string.Empty);
+    public string Description => DatabaseEngines.DisplayName(Engine) + " · " + ConnectionDiscovery.Mask(ConnectionString) + (Tunnel is { } tunnel ? " · " + tunnel.Display : string.Empty)
+                                 + (SignIn is { } signIn ? " · " + SignInMethods.Describe(signIn) : string.Empty);
 }
 
 /// <summary>A query run from a query editor, for the history.</summary>
@@ -98,7 +100,7 @@ public sealed class DataService : IAsyncDisposable
     private readonly SecretStorage _secrets;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<string, string> _sessionPasswords = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, (string Engine, string ConnectionString, string? Library)> _connected = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (string Engine, string ConnectionString, string? Library, DataSignIn? SignIn)> _connected = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<(string Id, string? Database), SchemaResult> _schemas = new();
     private readonly List<DataConnection> _connections;
     private List<DataConnection> _discovered = [];
@@ -266,6 +268,11 @@ public sealed class DataService : IAsyncDisposable
     /// </summary>
     public static bool NeedsPassword(DataConnection connection)
     {
+        if (connection.SignIn is not null)
+        {
+            return false; // a token from the sign-in, fetched before each connect (M70c)
+        }
+
         if (DatabaseEngines.IsUrl(connection.ConnectionString))
         {
             // mongodb://user@host, redis://default@host; MongoDB's certificate, AWS and OIDC sign-ins take no password.
@@ -285,7 +292,9 @@ public sealed class DataService : IAsyncDisposable
         }
 
         var integrated = keys.TryGetValue("integrated security", out var i) && i is "true" or "sspi" or "yes" || keys.TryGetValue("trusted_connection", out var t) && t is "true" or "yes";
-        var user = keys.ContainsKey("user id") || keys.ContainsKey("uid") || keys.ContainsKey("username") || keys.ContainsKey("user");
+        // Cosmos DB's account key and an AWS access key's secret are the connection's password (M70c).
+        var user = keys.ContainsKey("user id") || keys.ContainsKey("uid") || keys.ContainsKey("username") || keys.ContainsKey("user")
+                   || keys.ContainsKey("accountendpoint") || keys.ContainsKey("accesskeyid");
         return user && !integrated;
     }
 
@@ -332,7 +341,7 @@ public sealed class DataService : IAsyncDisposable
         {
             var builder = new DbConnectionStringBuilder { ConnectionString = connectionString };
             string? password = null;
-            foreach (var key in new[] { "password", "pwd", "private_key_pwd" })
+            foreach (var key in new[] { "password", "pwd", "private_key_pwd", "accountkey" })
             {
                 if (builder.TryGetValue(key, out var value))
                 {
@@ -362,7 +371,7 @@ public sealed class DataService : IAsyncDisposable
         }
 
         var builder = new DbConnectionStringBuilder { ConnectionString = connectionString };
-        builder[KeyPair(connectionString) ? "Private_Key_Pwd" : "Password"] = password;
+        builder[KeyPair(connectionString) ? "Private_Key_Pwd" : builder.ContainsKey("AccountEndpoint") ? "AccountKey" : "Password"] = password;
         return builder.ConnectionString;
     }
 
@@ -417,8 +426,8 @@ public sealed class DataService : IAsyncDisposable
         try
         {
             var native = await LibraryAsync(connection.Engine, cancellationToken).ConfigureAwait(false);
-            var result = await host.InvokeAsync(DataMethods.Connect, new ConnectParams(connection.Id, connection.Engine, connectionString, native), Json.ConnectParams, Json.ConnectResult, cancellationToken).ConfigureAwait(false);
-            _connected[connection.Id] = (connection.Engine, connectionString, native);
+            var result = await host.InvokeAsync(DataMethods.Connect, new ConnectParams(connection.Id, connection.Engine, connectionString, native, connection.SignIn), Json.ConnectParams, Json.ConnectResult, cancellationToken).ConfigureAwait(false);
+            _connected[connection.Id] = (connection.Engine, connectionString, native, connection.SignIn);
             Changed?.Invoke(this, EventArgs.Empty);
             return result;
         }
@@ -481,20 +490,20 @@ public sealed class DataService : IAsyncDisposable
     }
 
     /// <summary>Tries a connection string (through a tunnel of its own when <paramref name="tunnel"/> is given, closed afterwards).</summary>
-    public async Task<TestResult> TestAsync(string engine, string connectionString, CancellationToken cancellationToken, DataTunnel? tunnel = null)
+    public async Task<TestResult> TestAsync(string engine, string connectionString, CancellationToken cancellationToken, DataTunnel? tunnel = null, DataSignIn? signIn = null)
     {
         var host = await ConnectionToHostAsync(cancellationToken).ConfigureAwait(false);
         var native = await LibraryAsync(engine, cancellationToken).ConfigureAwait(false);
         if (tunnel is null)
         {
-            return await host.InvokeAsync(DataMethods.Test, new TestParams(engine, connectionString, native), Json.TestParams, Json.TestResult, cancellationToken).ConfigureAwait(false);
+            return await host.InvokeAsync(DataMethods.Test, new TestParams(engine, connectionString, native, signIn), Json.TestParams, Json.TestResult, cancellationToken).ConfigureAwait(false);
         }
 
         var id = TestTunnelPrefix + Guid.NewGuid().ToString("N");
         try
         {
             var through = await ThroughTunnelAsync(id, engine, connectionString, tunnel, cancellationToken).ConfigureAwait(false);
-            return await host.InvokeAsync(DataMethods.Test, new TestParams(engine, through, native), Json.TestParams, Json.TestResult, cancellationToken).ConfigureAwait(false);
+            return await host.InvokeAsync(DataMethods.Test, new TestParams(engine, through, native, signIn), Json.TestParams, Json.TestResult, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -680,11 +689,11 @@ public sealed class DataService : IAsyncDisposable
             return;
         }
 
-        foreach (var (id, (engine, connectionString, native)) in _connected.ToArray())
+        foreach (var (id, (engine, connectionString, native, signIn)) in _connected.ToArray())
         {
             try
             {
-                await connection.InvokeAsync(DataMethods.Connect, new ConnectParams(id, engine, connectionString, native), Json.ConnectParams, Json.ConnectResult, cancellationToken).ConfigureAwait(false);
+                await connection.InvokeAsync(DataMethods.Connect, new ConnectParams(id, engine, connectionString, native, signIn), Json.ConnectParams, Json.ConnectResult, cancellationToken).ConfigureAwait(false);
             }
             catch (JsonRpcRemoteException)
             {
