@@ -25,6 +25,8 @@ internal abstract class DbEngine
         DataEngines.Cassandra => new CassandraEngine(),
         DataEngines.MongoDb => new MongoEngine(),
         DataEngines.Redis => new RedisEngine(),
+        DataEngines.CosmosDb => new CosmosEngine(),
+        DataEngines.DynamoDb => new DynamoEngine(),
         _ => throw new ArgumentException($"Unknown database engine '{engine}'."),
     };
 
