@@ -31,9 +31,13 @@ internal abstract class DbEngine
     /// <summary>A connection (not open) to <paramref name="database"/>, or to the connection string's own database.</summary>
     public abstract DbConnection Create(string connectionString, string? database);
 
-    public async Task<DbConnection> OpenAsync(string connectionString, string? database, CancellationToken cancellationToken)
+    public Task<DbConnection> OpenAsync(string connectionString, string? database, CancellationToken cancellationToken) =>
+        OpenAsync(connectionString, database, null, cancellationToken);
+
+    /// <summary>Opens a connection, signed in by <paramref name="signIn"/> when it's given (M70c).</summary>
+    public async Task<DbConnection> OpenAsync(string connectionString, string? database, DataSignIn? signIn, CancellationToken cancellationToken)
     {
-        var connection = Create(connectionString, database);
+        var connection = signIn is null ? Create(connectionString, database) : await CreateSignedInAsync(connectionString, database, signIn, cancellationToken).ConfigureAwait(false);
         try
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
@@ -47,6 +51,45 @@ internal abstract class DbEngine
     }
 
     public abstract string Quote(string identifier);
+
+    /// <summary>The Entra ID scope of this engine's tokens (Azure's servers of it), or null when Entra ID doesn't sign in to it.</summary>
+    public virtual string? AzureScope => null;
+
+    /// <summary>Whether AWS IAM signs in to this engine's servers with RDS's tokens (<see cref="Endpoint"/>).</summary>
+    public virtual bool RdsIam => false;
+
+    /// <summary>
+    /// A connection signed in by <paramref name="signIn"/>: by default its token as the password, an Entra ID token for
+    /// <see cref="AzureScope"/> or an RDS token for the connection's host, port and user, fetched before each connection
+    /// (an RDS token lasts 15 minutes; the pool keeps a connection opened with it).
+    /// </summary>
+    public virtual async Task<DbConnection> CreateSignedInAsync(string connectionString, string? database, DataSignIn signIn, CancellationToken cancellationToken)
+    {
+        if (SignInMethods.IsAzure(signIn.Method) && AzureScope is { } scope)
+        {
+            return Create(WithPassword(connectionString, await Cloud.CloudSignIn.AzureTokenAsync(signIn, scope, cancellationToken).ConfigureAwait(false)), database);
+        }
+
+        if (SignInMethods.IsAws(signIn.Method) && RdsIam && Endpoint(connectionString) is { } endpoint)
+        {
+            var token = await Amazon.RDS.Util.RDSAuthTokenGenerator.GenerateAuthTokenAsync(
+                Cloud.CloudSignIn.AwsCredentials(signIn), Cloud.CloudSignIn.RequireAwsRegion(signIn), endpoint.Host, endpoint.Port, endpoint.User).ConfigureAwait(false);
+            return Create(WithPassword(connectionString, token), database);
+        }
+
+        throw new Cloud.CloudSignInException($"{Cloud.CloudSignIn.Describe(signIn)} can't sign in to this engine's servers{(RdsIam ? " without a host and a user" : string.Empty)}.");
+    }
+
+    /// <summary>The server's host, port and user, for an RDS token.</summary>
+    protected virtual (string Host, int Port, string User)? Endpoint(string connectionString) => null;
+
+    /// <summary><paramref name="connectionString"/> with <paramref name="password"/> as its password.</summary>
+    protected virtual string WithPassword(string connectionString, string password)
+    {
+        var builder = new DbConnectionStringBuilder { ConnectionString = connectionString };
+        builder["Password"] = password;
+        return builder.ConnectionString;
+    }
 
     /// <summary>Every row of a table, for an export.</summary>
     public virtual string SelectAll(DbTableRef table) => "SELECT * FROM " + Qualified(table);

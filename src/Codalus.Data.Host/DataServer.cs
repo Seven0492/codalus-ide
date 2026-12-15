@@ -17,7 +17,7 @@ internal sealed class DataServer : IAsyncDisposable
 {
     private readonly JsonRpcConnection _connection;
     private readonly TaskCompletionSource _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly ConcurrentDictionary<string, (DbEngine Engine, string ConnectionString)> _connections = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (DbEngine Engine, string ConnectionString, DataSignIn? SignIn)> _connections = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<(string Id, string Session, string? Database), Session> _sessions = new();
 
     public DataServer(JsonRpcConnection connection) => _connection = connection;
@@ -76,11 +76,20 @@ internal sealed class DataServer : IAsyncDisposable
         {
             throw new JsonRpcHandlerException(DataErrorCodes.NotSupported, ex.Message);
         }
+        catch (Exception ex) when (IsCloudError(ex))
+        {
+            throw new JsonRpcHandlerException(DataErrorCodes.DatabaseError, ex.Message);
+        }
         catch (DllNotFoundException ex)
         {
             throw new JsonRpcHandlerException(DataErrorCodes.DatabaseError, MissingLibrary(ex));
         }
     }
+
+    /// <summary>An error of a cloud SDK's (a sign-in, a service's answer), which says what went wrong as a database's would.</summary>
+    internal static bool IsCloudError(Exception ex) =>
+        ex is Amazon.Runtime.AmazonClientException or Amazon.Runtime.AmazonServiceException or Azure.Identity.AuthenticationFailedException
+            or Azure.RequestFailedException or Microsoft.Azure.Cosmos.CosmosException;
 
     // ------------------------------------------------------------------ connections
 
@@ -93,9 +102,9 @@ internal sealed class DataServer : IAsyncDisposable
     {
         NativeLibraries.Use(parameters.Engine, parameters.Library);
         var engine = DbEngine.For(parameters.Engine);
-        await using var connection = await engine.OpenAsync(parameters.ConnectionString, null, cancellationToken).ConfigureAwait(false);
+        await using var connection = await engine.OpenAsync(parameters.ConnectionString, null, parameters.SignIn, cancellationToken).ConfigureAwait(false);
         await DisconnectAsync(parameters.Id).ConfigureAwait(false);
-        _connections[parameters.Id] = (engine, parameters.ConnectionString);
+        _connections[parameters.Id] = (engine, parameters.ConnectionString, parameters.SignIn);
         return new ConnectResult(await engine.VersionAsync(connection, cancellationToken).ConfigureAwait(false), connection.Database is { Length: > 0 } database ? database : null, engine.DefaultSchema);
     }
 
@@ -125,22 +134,26 @@ internal sealed class DataServer : IAsyncDisposable
         {
             NativeLibraries.Use(parameters.Engine, parameters.Library);
             var engine = DbEngine.For(parameters.Engine);
-            await using var connection = await engine.OpenAsync(parameters.ConnectionString, null, cancellationToken).ConfigureAwait(false);
+            await using var connection = await engine.OpenAsync(parameters.ConnectionString, null, parameters.SignIn, cancellationToken).ConfigureAwait(false);
             return new TestResult(true, await engine.VersionAsync(connection, cancellationToken).ConfigureAwait(false), null);
         }
-        catch (Exception ex) when (ex is DbException or ArgumentException or InvalidOperationException or IOException or System.Net.Sockets.SocketException or TimeoutException or DllNotFoundException or System.Net.Http.HttpRequestException or NotSupportedException)
+        catch (Exception ex) when (ex is DbException or ArgumentException or Cloud.CloudSignInException or InvalidOperationException or IOException or System.Net.Sockets.SocketException or TimeoutException or DllNotFoundException or System.Net.Http.HttpRequestException or NotSupportedException)
         {
             return new TestResult(false, null, ex is DllNotFoundException missing ? MissingLibrary(missing) : ex.Message);
         }
+        catch (Exception ex) when (IsCloudError(ex))
+        {
+            return new TestResult(false, null, ex.Message);
+        }
     }
 
-    public (DbEngine Engine, string ConnectionString) Registered(string id) =>
+    public (DbEngine Engine, string ConnectionString, DataSignIn? SignIn) Registered(string id) =>
         _connections.TryGetValue(id, out var registered) ? registered : throw new JsonRpcHandlerException(DataErrorCodes.UnknownConnection, "The connection isn't open. Connect again.");
 
     public async Task<DbConnection> OpenAsync(string id, string? database, CancellationToken cancellationToken)
     {
-        var (engine, connectionString) = Registered(id);
-        return await engine.OpenAsync(connectionString, database, cancellationToken).ConfigureAwait(false);
+        var (engine, connectionString, signIn) = Registered(id);
+        return await engine.OpenAsync(connectionString, database, signIn, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A key-value engine's connection: the keys' methods are Redis's only.</summary>
