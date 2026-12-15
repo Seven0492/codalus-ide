@@ -41,7 +41,28 @@ public static class DataMethods
 
     /// <summary>The commands <see cref="KeyCommit"/> would send, without sending them.</summary>
     public const string KeyCommitPreview = "data/keyCommitPreview";
+
+    /// <summary>The databases a cloud sign-in can reach (M70c): <see cref="CloudDiscoverParams"/> → <see cref="CloudDiscoverResult"/>.</summary>
+    public const string CloudDiscover = "data/cloudDiscover";
 }
+
+/// <summary>The Azure subscriptions or AWS regions a sign-in reaches, and their databases (M70c).</summary>
+public sealed record CloudDiscoverParams(DataSignIn SignIn);
+
+/// <summary>
+/// What a sign-in reaches: a group per Azure subscription or AWS region, with its databases; and what couldn't be
+/// listed (a subscription or a region the sign-in may not read, a service it can't call), each in a line of its own.
+/// </summary>
+public sealed record CloudDiscoverResult(CloudGroup[] Groups, string[] Errors);
+
+/// <summary>An Azure subscription (<see cref="Id"/> its id) or an AWS region (its name), and its databases.</summary>
+public sealed record CloudGroup(string Id, string Name, CloudDatabase[] Databases);
+
+/// <summary>
+/// A database a sign-in found: the engine and connection string to open it with, and the sign-in to use (null when the
+/// server takes no token sign-in, such as an RDS instance without IAM authentication, which asks for its password).
+/// </summary>
+public sealed record CloudDatabase(string Name, string Engine, string ConnectionString, string Kind, DataSignIn? SignIn);
 
 /// <summary>The engines (D15).</summary>
 public static class DataEngines
@@ -353,6 +374,8 @@ public sealed record KeyCommitResult(string[] Commands, int Applied);
 [JsonSerializable(typeof(ConnectResult))]
 [JsonSerializable(typeof(ConnectionIdParams))]
 [JsonSerializable(typeof(TestParams))]
+[JsonSerializable(typeof(CloudDiscoverParams))]
+[JsonSerializable(typeof(CloudDiscoverResult))]
 [JsonSerializable(typeof(DataSignIn))]
 [JsonSerializable(typeof(TestResult))]
 [JsonSerializable(typeof(DatabasesResult))]

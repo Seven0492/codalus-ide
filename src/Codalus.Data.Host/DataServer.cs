@@ -35,6 +35,7 @@ internal sealed class DataServer : IAsyncDisposable
         _connection.OnRequest(DataMethods.Connect, json.ConnectParams, json.ConnectResult, (p, ct) => Guard(() => ConnectAsync(p, ct)));
         _connection.OnRequest(DataMethods.Disconnect, json.ConnectionIdParams, json.DataEmpty, (p, _) => Guard(() => DisconnectAsync(p.Id)));
         _connection.OnRequest(DataMethods.Test, json.TestParams, json.TestResult, (p, ct) => Task.Run(() => TestAsync(p, ct), ct));
+        _connection.OnRequest(DataMethods.CloudDiscover, json.CloudDiscoverParams, json.CloudDiscoverResult, (p, ct) => Guard(() => Cloud.CloudDiscovery.DiscoverAsync(p.SignIn, ct)));
         _connection.OnRequest(DataMethods.Databases, json.ConnectionIdParams, json.DatabasesResult, (p, ct) => Guard(() => WithConnectionAsync(p.Id, null, (e, c) => e.DatabasesAsync(c, ct), ct)));
         _connection.OnRequest(DataMethods.Schema, json.SchemaParams, json.SchemaResult, (p, ct) => Guard(() => WithConnectionAsync(p.Id, p.Database, (e, c) => e.SchemaAsync(c, ct), ct)));
         _connection.OnRequest(DataMethods.Read, json.ReadParams, json.ReadResult, (p, ct) => Guard(() => ReadAsync(p, ct)));
@@ -89,7 +90,7 @@ internal sealed class DataServer : IAsyncDisposable
     /// <summary>An error of a cloud SDK's (a sign-in, a service's answer), which says what went wrong as a database's would.</summary>
     internal static bool IsCloudError(Exception ex) =>
         ex is Amazon.Runtime.AmazonClientException or Amazon.Runtime.AmazonServiceException or Azure.Identity.AuthenticationFailedException
-            or Azure.RequestFailedException or Microsoft.Azure.Cosmos.CosmosException;
+            or Azure.RequestFailedException or Microsoft.Azure.Cosmos.CosmosException or HttpRequestException;
 
     // ------------------------------------------------------------------ connections
 

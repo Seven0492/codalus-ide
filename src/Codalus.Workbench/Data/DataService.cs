@@ -489,6 +489,16 @@ public sealed class DataService : IAsyncDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// The Azure subscriptions or AWS regions <paramref name="signIn"/> reaches and their databases (M70c, the explorer's
+    /// cloud nodes), each a connection away.
+    /// </summary>
+    public async Task<CloudDiscoverResult> CloudDiscoverAsync(DataSignIn signIn, CancellationToken cancellationToken)
+    {
+        var host = await ConnectionToHostAsync(cancellationToken).ConfigureAwait(false);
+        return await host.InvokeAsync(DataMethods.CloudDiscover, new CloudDiscoverParams(signIn), Json.CloudDiscoverParams, Json.CloudDiscoverResult, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Tries a connection string (through a tunnel of its own when <paramref name="tunnel"/> is given, closed afterwards).</summary>
     public async Task<TestResult> TestAsync(string engine, string connectionString, CancellationToken cancellationToken, DataTunnel? tunnel = null, DataSignIn? signIn = null)
     {
