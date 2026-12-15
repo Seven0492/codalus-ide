@@ -46,6 +46,20 @@ public sealed class CloudEngineContainerTests : IAsyncLifetime
     }
 
     [Fact]
+    public void The_Cosmos_DB_SDK_s_closed_native_libraries_are_left_out()
+    {
+        // D62: its package carries Microsoft.Azure.Cosmos.ServiceInterop.dll and libQueryPlanInterop.so, which aren't open
+        // source; the host excludes the package's native assets, and the SDK plans queries through the gateway instead.
+        var host = Path.GetDirectoryName(DataHostTests.HostPath)!;
+        Assert.True(File.Exists(Path.Combine(host, "Microsoft.Azure.Cosmos.Client.dll")));
+        var native = Directory.EnumerateFiles(host, "*", SearchOption.AllDirectories)
+            .Select(Path.GetFileName)
+            .Where(name => name!.Contains("ServiceInterop", StringComparison.OrdinalIgnoreCase) || name.Contains("QueryPlanInterop", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Cosmos.CRTCompat", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        Assert.Empty(native);
+    }
+
+    [Fact]
     public async Task CosmosDb()
     {
         await using var server = await ContainerDatabase.StartAsync("mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-preview", 8081, [], ["--protocol", "http"]);
