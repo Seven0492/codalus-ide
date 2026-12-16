@@ -61,7 +61,7 @@ The generated context opens when it is done.
 - **Azure** and **AWS**, when the Azure CLI or the AWS CLI is set up on this machine: [the databases your accounts reach](#azure-and-aws-in-the-explorer).
 - **From the solution**: the connection strings of the open solution's `appsettings*.json` files and user secrets, and the databases of a .NET Aspire AppHost that have a fixed port (with the password Aspire generated in the AppHost's user secrets). They are read from those files each time and never copied anywhere. A SQLite file named relative to the project is looked for in the project's folder. **Copy to My Connections** (on the connection's context menu) makes one of them yours, to change it or put it behind a tunnel: its password is kept for the session, or in the credential store if you tick **Save the password**.
 
-Expanding a connection connects it and shows its databases (the connection's own first), then **Tables**, **Views**, **Procedures** and **Functions**, and for each table its columns (type, nullability, identity, foreign key), keys and indexes. The context menu has View Data, New Query, Reverse Engineer with EF Core (which fills the reverse engineering form with the connection and the selected tables), Refresh, Disconnect, Edit and Remove Connection (your connections), and Copy to My Connections (the solution's).
+Expanding a connection connects it and shows its databases (the connection's own first), then **Tables**, **Views**, **Procedures** and **Functions**, and for each table its columns (type, nullability, identity, foreign key), keys and indexes. The context menu has View Data, New Query, Reverse Engineer with EF Core (which fills the reverse engineering form with the connection and the selected tables), [Compare Schemas…](#schema-compare), Refresh, Disconnect, Edit and Remove Connection (your connections), and Copy to My Connections (the solution's).
 
 Database work happens in a separate process, `codalus-datahost`: a query that hangs or a driver that crashes never stops the IDE. SQL Server is reached through managed networking on every OS: Microsoft's native networking library for Windows isn't open source, so it isn't shipped. A server name with several addresses (an availability group's listener, a name with IPv4 and IPv6 addresses) is tried on all of them at once; add `MultiSubnetFailover=False` to the connection's options to try them one at a time.
 
@@ -154,7 +154,7 @@ Through a tunnel:
 - **Execute** (`Ctrl+Shift+E`) runs the selection, or the whole editor; **Execute Current Statement** (`Ctrl+Shift+Enter`) the statement at the caret. SQL Server scripts may use `GO` lines. ClickHouse and Cassandra take one statement a request, so a script is split at its semicolons and run in order.
 - The **Query Results** window shows each result set as a grid (at most `data.maxRows` rows, 10,000, and it says when a result was cut), the **Messages** (`PRINT` output, notices, errors with their line, rows affected), the time and the row count. **Cancel** (`Alt+Break`) stops the query in the database.
 - **Display Estimated Execution Plan** (`Ctrl+Shift+L`) and **Execute with Actual Execution Plan** (`Ctrl+Shift+M`) show the plan of the statement at the caret (or the selection) as a tree, with each operator's share of the cost and its estimated and actual rows: SQL Server's showplan, PostgreSQL's, MySQL's and DuckDB's `EXPLAIN`, SQLite's `EXPLAIN QUERY PLAN`, ClickHouse's `EXPLAIN json = 1`, Redshift's `EXPLAIN` text and Snowflake's `EXPLAIN USING JSON` (those four estimated only), and Cosmos DB's index metrics and request charge (which run the query; Cassandra and DynamoDB have none). **Open Plan** opens the engine's own plan (XML, JSON or text). An actual plan runs the statement, as it does in other tools.
-- A query editor keeps its connection between runs, so temporary tables and `SET` options last.
+- A query editor keeps its connection between runs, so temporary tables and `SET` options last. After an error, a PostgreSQL or DuckDB transaction the error aborted is rolled back, and so is a SQLite transaction the run began, so the editor isn't left in a transaction that refuses everything after it.
 - **History** lists your last 200 queries with their connection, time and outcome; double-click one to open it in a new editor.
 
 ## SQL editing
@@ -163,4 +163,23 @@ Through a tunnel:
 
 ## SQL database projects
 
-SDK-style SQL projects (`.sqlproj` using `Microsoft.Build.Sql`) open with their scripts and build into a `.dacpac` with Build, like any project. In a `.slnx`, give them `Type="C#"` (in a `.sln`, the SDK-style project type), as `dotnet build` needs. Schema compare and publishing to a database aren't available: they need DacFx, whose license isn't open source.
+SDK-style SQL projects (`.sqlproj` using `Microsoft.Build.Sql`) open with their scripts and build into a `.dacpac` with Build, like any project. In a `.slnx`, give them `Type="C#"` (in a `.sln`, the SDK-style project type), as `dotnet build` needs. A project's scripts can be the source of a [schema compare](#schema-compare). Publishing a `.dacpac` to a database isn't available: it needs DacFx, whose license isn't open source.
+
+## Schema compare
+
+**Compare Schemas…** (**Tools > Data**, a connection's or a database's menu in the Database Explorer, or the Command Palette) compares two schemas and writes the script that brings one level with the other.
+- Pick the **source**, what the target should become: a connection (the selected one is first), or **Database Project (.sqlproj)…**, a SQL Server database project whose `.sql` files are read with Microsoft's T-SQL parser (the project's build scripts; pre- and post-deployment scripts and files it removes from the build are left out). Then pick the **target**, the database to bring level. A server with more than one database asks which.
+- The **Schema Compare** page lists the differences: each table, view, procedure and function to **Create**, **Change** or **Drop** in the target, tables first in the order their foreign keys need. Select one to see its details (the columns, keys and indexes that differ, with both sides) and the statements it puts in the script; **Compare Definitions** opens both sides' definitions in a diff.
+- Check the differences you want (**Check All**, **Uncheck All**), then **Generate Script**: the script opens in a query editor connected to the target, to read, change and run yourself. Nothing runs by itself. **Compare Again** after running it shows what's left.
+- The script is ordered so that it runs: routines and foreign keys dropped first, tables created and changed, keys, indexes and foreign keys added, routines created last. It runs in one transaction on SQL Server (a failed batch stops the rest and rolls back), PostgreSQL, SQLite and DuckDB. MySQL commits each schema change by itself, so a failure there leaves the statements before it done; the page says so.
+- A change SQLite's `ALTER TABLE` can't make (a changed or dropped column, a key), and on DuckDB a change to a column that a key or an index uses, rebuilds the table: a new table, its rows copied (the columns both sides have), the old one dropped and the new one renamed, its indexes and (on SQLite) the views that use it created again.
+- Two different engines (SQL Server against PostgreSQL, say) give a report of the structure only: tables, columns with their types compared by kind (text, integer, date and time…), nullability and keys, and no script. A database project as the target is a report too.
+- Engines: SQL Server, PostgreSQL, MySQL and MariaDB, SQLite and DuckDB. The others (ClickHouse, Redshift, Snowflake, Cassandra and the document and key-value stores) aren't compared.
+
+**Limits.**
+- Schemas themselves, sequences, triggers, check constraints, a foreign key's `ON DELETE` and `ON UPDATE`, permissions and a column's position aren't compared.
+- A view or routine is compared by its text (whitespace, case and SQL Server's `CREATE`/`ALTER` aside), not by what it does; views that depend on a changed table (other than SQLite's) aren't dropped and created again.
+- PostgreSQL's overloaded functions with the same name are one difference.
+- Changing a SQL Server column's `IDENTITY` needs the table rebuilt by hand: the script says so in a comment.
+- DuckDB can't drop a table that another table's foreign key references, even in the same script.
+- Publishing a `.dacpac` isn't available.
