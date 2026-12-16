@@ -49,6 +49,21 @@ internal class PostgresEngine : DbEngine
         return parsed.ConnectionString;
     }
 
+    /// <summary>Azure Database for PostgreSQL's Entra ID scope (flexible server).</summary>
+    public override string? AzureScope => "https://ossrdbms-aad.database.windows.net/.default";
+
+    /// <summary>RDS and Aurora PostgreSQL take an IAM token as the password (over TLS, which Npgsql prefers).</summary>
+    public override bool RdsIam => true;
+
+    protected override (string Host, int Port, string User)? Endpoint(string connectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(WithoutRemovedKeywords(connectionString));
+        return builder.Host is { Length: > 0 } host && builder.Username is { Length: > 0 } user ? (host, builder.Port, user) : null;
+    }
+
+    protected override string WithPassword(string connectionString, string password) =>
+        new NpgsqlConnectionStringBuilder(WithoutRemovedKeywords(connectionString)) { Password = password }.ConnectionString;
+
     public override string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
 
     public override string? DefaultSchema => "public";

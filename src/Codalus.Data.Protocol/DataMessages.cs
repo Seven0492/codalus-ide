@@ -41,7 +41,28 @@ public static class DataMethods
 
     /// <summary>The commands <see cref="KeyCommit"/> would send, without sending them.</summary>
     public const string KeyCommitPreview = "data/keyCommitPreview";
+
+    /// <summary>The databases a cloud sign-in can reach (M70c): <see cref="CloudDiscoverParams"/> → <see cref="CloudDiscoverResult"/>.</summary>
+    public const string CloudDiscover = "data/cloudDiscover";
 }
+
+/// <summary>The Azure subscriptions or AWS regions a sign-in reaches, and their databases (M70c).</summary>
+public sealed record CloudDiscoverParams(DataSignIn SignIn);
+
+/// <summary>
+/// What a sign-in reaches: a group per Azure subscription or AWS region, with its databases; and what couldn't be
+/// listed (a subscription or a region the sign-in may not read, a service it can't call), each in a line of its own.
+/// </summary>
+public sealed record CloudDiscoverResult(CloudGroup[] Groups, string[] Errors);
+
+/// <summary>An Azure subscription (<see cref="Id"/> its id) or an AWS region (its name), and its databases.</summary>
+public sealed record CloudGroup(string Id, string Name, CloudDatabase[] Databases);
+
+/// <summary>
+/// A database a sign-in found: the engine and connection string to open it with, and the sign-in to use (null when the
+/// server takes no token sign-in, such as an RDS instance without IAM authentication, which asks for its password).
+/// </summary>
+public sealed record CloudDatabase(string Name, string Engine, string ConnectionString, string Kind, DataSignIn? SignIn);
 
 /// <summary>The engines (D15).</summary>
 public static class DataEngines
@@ -57,6 +78,8 @@ public static class DataEngines
     public const string Cassandra = "cassandra";
     public const string MongoDb = "mongodb";
     public const string Redis = "redis";
+    public const string CosmosDb = "cosmosdb";
+    public const string DynamoDb = "dynamodb";
 }
 
 /// <summary>Kinds of schema objects.</summary>
@@ -103,14 +126,56 @@ public sealed record DataInitializeResult(string Name, string Version, string Pr
 /// <see cref="Library"/>: the engine's native library when the host doesn't carry it (DuckDB's, a part downloaded on
 /// first use, ADR 0119); null where it's next to the host.
 /// </summary>
-public sealed record ConnectParams(string Id, string Engine, string ConnectionString, string? Library = null);
+public sealed record ConnectParams(string Id, string Engine, string ConnectionString, string? Library = null, DataSignIn? SignIn = null);
+
+/// <summary>The cloud sign-in methods (<see cref="DataSignIn.Method"/>, M70c).</summary>
+public static class SignInMethods
+{
+    /// <summary>The account the Azure CLI (<c>az login</c>) signed in.</summary>
+    public const string AzureCli = "azureCli";
+
+    /// <summary>Entra ID in the system browser, kept in the host's memory only.</summary>
+    public const string AzureBrowser = "azureBrowser";
+
+    /// <summary>The environment's credentials, a workload identity or a managed identity (a server, a container, CI).</summary>
+    public const string AzureEnvironment = "azureEnvironment";
+
+    /// <summary>A profile of the AWS CLI's (<see cref="DataSignIn.Profile"/>, the default one when null): keys, SSO, an assumed role.</summary>
+    public const string AwsProfile = "awsProfile";
+
+    /// <summary>The environment's AWS credentials (variables, a container's or an instance's role).</summary>
+    public const string AwsEnvironment = "awsEnvironment";
+
+    public static bool IsAzure(string method) => method is AzureCli or AzureBrowser or AzureEnvironment;
+
+    public static bool IsAws(string method) => method is AwsProfile or AwsEnvironment;
+
+    /// <summary>How a sign-in reads in a connection's description and errors: "Azure CLI", "AWS profile dev (eu-west-1)".</summary>
+    public static string Describe(DataSignIn signIn) => signIn.Method switch
+    {
+        AzureCli => "Azure CLI",
+        AzureBrowser => "Entra ID in the browser",
+        AzureEnvironment => "Azure environment or managed identity",
+        AwsProfile => "AWS profile " + (signIn.Profile ?? "default"),
+        AwsEnvironment => "AWS environment credentials",
+        _ => signIn.Method,
+    } + (signIn.Tenant is { Length: > 0 } tenant ? " (tenant " + tenant + ")" : string.Empty) + (signIn.Region is { Length: > 0 } region ? " (" + region + ")" : string.Empty);
+}
+
+/// <summary>
+/// How a connection signs in to its cloud (M70c): <see cref="Method"/> one of <see cref="SignInMethods"/>;
+/// <see cref="Profile"/> the AWS profile; <see cref="Tenant"/> the Entra ID tenant (the CLI's or the account's own when
+/// null); <see cref="Region"/> the AWS region (the profile's when null). The host gets a token before each connection
+/// and keeps nothing on disk.
+/// </summary>
+public sealed record DataSignIn(string Method, string? Profile = null, string? Tenant = null, string? Region = null);
 
 /// <summary>The server's version and the database the connection opens.</summary>
 public sealed record ConnectResult(string ServerVersion, string? Database, string? DefaultSchema);
 
 public sealed record ConnectionIdParams(string Id);
 
-public sealed record TestParams(string Engine, string ConnectionString, string? Library = null);
+public sealed record TestParams(string Engine, string ConnectionString, string? Library = null, DataSignIn? SignIn = null);
 
 public sealed record TestResult(bool Succeeded, string? ServerVersion, string? Error);
 
@@ -309,6 +374,9 @@ public sealed record KeyCommitResult(string[] Commands, int Applied);
 [JsonSerializable(typeof(ConnectResult))]
 [JsonSerializable(typeof(ConnectionIdParams))]
 [JsonSerializable(typeof(TestParams))]
+[JsonSerializable(typeof(CloudDiscoverParams))]
+[JsonSerializable(typeof(CloudDiscoverResult))]
+[JsonSerializable(typeof(DataSignIn))]
 [JsonSerializable(typeof(TestResult))]
 [JsonSerializable(typeof(DatabasesResult))]
 [JsonSerializable(typeof(SchemaParams))]

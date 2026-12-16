@@ -13,27 +13,121 @@ internal sealed class RedshiftEngine : PostgresEngine
 {
     public override string Id => DataEngines.Redshift;
 
+    /// <summary>Redshift has no Entra ID.</summary>
+    public override string? AzureScope => null;
+
+    /// <summary>Redshift's IAM sign-in is its own (<see cref="CreateSignedInAsync"/>), not RDS's tokens.</summary>
+    public override bool RdsIam => false;
+
+    /// <summary>
+    /// AWS IAM: Redshift gives a temporary user and password for the IAM identity, through
+    /// <c>GetClusterCredentialsWithIAM</c> on a provisioned cluster (<c>cluster.id.region.redshift.amazonaws.com</c>) or
+    /// <c>GetCredentials</c> on a Serverless workgroup (<c>workgroup.account.region.redshift-serverless.amazonaws.com</c>),
+    /// valid for an hour; the region is the host's.
+    /// </summary>
+    public override async Task<DbConnection> CreateSignedInAsync(string connectionString, string? database, DataSignIn signIn, CancellationToken cancellationToken)
+    {
+        if (!SignInMethods.IsAws(signIn.Method))
+        {
+            return await base.CreateSignedInAsync(connectionString, database, signIn, cancellationToken).ConfigureAwait(false);
+        }
+
+        var builder = Builder(connectionString, database);
+        var (user, password) = await TemporaryCredentialsAsync(builder.Host ?? string.Empty, builder.Database, signIn, cancellationToken).ConfigureAwait(false);
+        builder.Username = user;
+        builder.Password = password;
+        return Create(builder.ConnectionString, null);
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Host, string? Database, string Method, string? Profile), (string User, string Password, DateTime Expires)> s_credentials = new();
+
+    private static async Task<(string User, string Password)> TemporaryCredentialsAsync(string host, string? database, DataSignIn signIn, CancellationToken cancellationToken)
+    {
+        var key = (host, database, signIn.Method, signIn.Profile);
+        if (s_credentials.TryGetValue(key, out var cached) && cached.Expires - DateTime.UtcNow > TimeSpan.FromMinutes(5))
+        {
+            return (cached.User, cached.Password);
+        }
+
+        var (name, region, serverless) = ParseHost(host)
+            ?? throw new Cloud.CloudSignInException($"'{host}' isn't a Redshift cluster's or Serverless workgroup's endpoint: IAM sign-in needs the name AWS gave it.");
+        var endpoint = signIn.Region is { Length: > 0 } own ? Amazon.RegionEndpoint.GetBySystemName(own) : Amazon.RegionEndpoint.GetBySystemName(region);
+        var credentials = Cloud.CloudSignIn.AwsCredentials(signIn);
+        (string User, string Password, DateTime Expires) fresh;
+        if (serverless)
+        {
+            using var client = new Amazon.RedshiftServerless.AmazonRedshiftServerlessClient(credentials, endpoint);
+            var answer = await client.GetCredentialsAsync(new Amazon.RedshiftServerless.Model.GetCredentialsRequest { WorkgroupName = name, DbName = database }, cancellationToken).ConfigureAwait(false);
+            fresh = (answer.DbUser, answer.DbPassword, answer.Expiration ?? DateTime.UtcNow.AddMinutes(15));
+        }
+        else
+        {
+            using var client = new Amazon.Redshift.AmazonRedshiftClient(credentials, endpoint);
+            var answer = await client.GetClusterCredentialsWithIAMAsync(new Amazon.Redshift.Model.GetClusterCredentialsWithIAMRequest { ClusterIdentifier = name, DbName = database }, cancellationToken).ConfigureAwait(false);
+            fresh = (answer.DbUser, answer.DbPassword, answer.Expiration ?? DateTime.UtcNow.AddMinutes(15));
+        }
+
+        s_credentials[key] = fresh;
+        return (fresh.User, fresh.Password);
+    }
+
+    /// <summary>The cluster or workgroup, its region and whether it's Serverless, from an endpoint AWS named; null for another host.</summary>
+    internal static (string Name, string Region, bool Serverless)? ParseHost(string host)
+    {
+        var labels = host.ToLowerInvariant().Split('.');
+        if (labels.Length >= 6 && labels[^2] == "amazonaws" && labels[^3] is "redshift" or "redshift-serverless")
+        {
+            return (labels[0], labels[^4], labels[^3] == "redshift-serverless");
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A data source per connection string without its password, which <see cref="s_passwords"/> gives when a connection
+    /// opens: an IAM sign-in's password changes every hour, and a source per password would never be let go.
+    /// </summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, NpgsqlDataSource> s_sources = new(StringComparer.Ordinal);
 
-    public override DbConnection Create(string connectionString, string? database) =>
-        s_sources.GetOrAdd(Builder(connectionString, database).ConnectionString, text =>
-        {
-            var builder = new NpgsqlDataSourceBuilder(text);
-            builder.ConfigureTypeLoading(types => types.EnableTypeLoading(false));
-            return builder.Build();
-        }).CreateConnection();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> s_passwords = new(StringComparer.Ordinal);
 
-    /// <summary>Disposes the sources of every database of the connection (the explorer opens one per database).</summary>
+    /// <summary>How many data sources are kept (tests).</summary>
+    internal static int SourceCount => s_sources.Count;
+
+    public override DbConnection Create(string connectionString, string? database)
+    {
+        var builder = Builder(connectionString, database);
+        var password = builder.Password ?? string.Empty;
+        builder.Password = null;
+        var key = builder.ConnectionString;
+        s_passwords[key] = password;
+        return s_sources.GetOrAdd(key, text =>
+        {
+            var source = new NpgsqlDataSourceBuilder(text);
+            source.ConfigureTypeLoading(types => types.EnableTypeLoading(false));
+            source.UsePasswordProvider(_ => s_passwords[text], (_, _) => ValueTask.FromResult(s_passwords[text]));
+            return source.Build();
+        }).CreateConnection();
+    }
+
+    /// <summary>Disposes the sources of every database and user of the connection's server (the explorer opens one per database).</summary>
     public override async Task ReleaseAsync(string connectionString)
     {
-        var server = Builder(connectionString, "-").ConnectionString;
-        foreach (var key in s_sources.Keys.Where(k => Builder(k, "-").ConnectionString == server).ToList())
+        var server = Server(connectionString);
+        foreach (var key in s_sources.Keys.Where(k => Server(k) == server).ToList())
         {
             if (s_sources.TryRemove(key, out var source))
             {
+                s_passwords.TryRemove(key, out _);
                 await source.DisposeAsync().ConfigureAwait(false);
             }
         }
+    }
+
+    private static (string?, int) Server(string connectionString)
+    {
+        var builder = Builder(connectionString, null);
+        return (builder.Host?.ToLowerInvariant(), builder.Port);
     }
 
     /// <summary>Npgsql's key information reads <c>pg_index</c> in ways Redshift doesn't have.</summary>

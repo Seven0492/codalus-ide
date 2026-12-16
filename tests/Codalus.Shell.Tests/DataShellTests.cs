@@ -330,6 +330,9 @@ public sealed class DataShellTests
     [InlineData(DataEngines.MongoDb, "mongodb://mongo.internal/shop", "mongodb://mongo.internal/shop")]
     [InlineData(DataEngines.Redis, "Host=cache.internal;Port=6380;Database=2;Ssl=true", "Host=cache.internal;Port=6380;Database=2;Ssl=true")]
     [InlineData(DataEngines.Redis, "host=cache.internal;user=app", "Host=cache.internal;User=app")]
+    [InlineData(DataEngines.Snowflake, "Account=contoso-main;User=APP;Authenticator=externalbrowser", "Account=contoso-main;User=APP;Authenticator=externalbrowser")]
+    [InlineData(DataEngines.CosmosDb, "AccountEndpoint=https://contoso.documents.azure.com:443/;Database=shop", "AccountEndpoint=https://contoso.documents.azure.com:443/;Database=shop")]
+    [InlineData(DataEngines.DynamoDb, "Region=eu-west-1;AccessKeyId=AKIDEXAMPLE;ServiceURL=http://localhost:8000", "Region=eu-west-1;AccessKeyId=AKIDEXAMPLE;ServiceURL=http://localhost:8000")]
     // As the connection string: what the fields don't write.
     [InlineData(DataEngines.SqlServer, "Server=tcp:db,1433;User ID=app", null)]
     [InlineData(DataEngines.SqlServer, @"Server=.\SQLEXPRESS;User ID=app", null)]
@@ -343,13 +346,13 @@ public sealed class DataShellTests
     [InlineData(DataEngines.MySql, "Server=db;Database='shop';User ID=app", null)]
     [InlineData(DataEngines.MySql, "Server='db;User ID=app", null)]
     [InlineData(DataEngines.Cassandra, "Contact Points=a.internal,b.internal;Keyspace=shop", null)]
-    [InlineData(DataEngines.Snowflake, "Account=contoso-main;User=APP;Authenticator=externalbrowser", null)]
     [InlineData(DataEngines.Snowflake, "Account=contoso-main;User=APP;Private_Key_Pwd=secret;Authenticator=snowflake_jwt;Private_Key_File=k.p8", null)]
     [InlineData(DataEngines.Snowflake, "Account=contoso-main;Db=SHOP", null)]
     [InlineData(DataEngines.MongoDb, "mongodb+srv://cluster0.example.net/shop", null)]
     [InlineData(DataEngines.MongoDb, "mongodb://a.internal,b.internal/shop?replicaSet=rs0", null)]
     [InlineData(DataEngines.MongoDb, "mongodb://app:secret@mongo.internal/shop", null)]
     [InlineData(DataEngines.Redis, "redis://cache.internal:6379/0", null)]
+    [InlineData(DataEngines.CosmosDb, "AccountEndpoint=https://contoso.documents.azure.com:443/;AccountKey=c2VjcmV0", null)]
     public void A_stored_connection_string_opens_in_the_fields_when_they_make_it_again(string engine, string stored, string? fromFields)
     {
         var form = new ConnectionFormViewModel("id", _ => Task.FromResult(string.Empty), _ => Task.CompletedTask) { Engine = engine };

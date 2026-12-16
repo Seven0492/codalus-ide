@@ -20,6 +20,32 @@ internal sealed class MySqlEngine : DbEngine
         return new MySqlConnection(builder.ConnectionString);
     }
 
+    /// <summary>Azure Database for MySQL's Entra ID scope (flexible server).</summary>
+    public override string? AzureScope => "https://ossrdbms-aad.database.windows.net/.default";
+
+    /// <summary>
+    /// RDS and Aurora MySQL take an IAM token as the password, as Azure's MySQL does Entra ID's: sent in clear text, which
+    /// MySqlConnector does only over TLS.
+    /// </summary>
+    public override bool RdsIam => true;
+
+    protected override (string Host, int Port, string User)? Endpoint(string connectionString)
+    {
+        var builder = new MySqlConnectionStringBuilder(connectionString);
+        return builder.Server is { Length: > 0 } host && builder.UserID is { Length: > 0 } user ? (host, (int)builder.Port, user) : null;
+    }
+
+    protected override string WithPassword(string connectionString, string password)
+    {
+        var builder = new MySqlConnectionStringBuilder(connectionString) { Password = password };
+        if (builder.SslMode is MySqlSslMode.None or MySqlSslMode.Preferred)
+        {
+            builder.SslMode = MySqlSslMode.Required;
+        }
+
+        return builder.ConnectionString;
+    }
+
     public override string Quote(string identifier) => "`" + identifier.Replace("`", "``", StringComparison.Ordinal) + "`";
 
     public override async Task<bool> IsViewAsync(DbConnection connection, DbTableRef table, CancellationToken cancellationToken) =>

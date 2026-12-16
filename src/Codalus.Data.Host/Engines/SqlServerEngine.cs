@@ -24,6 +24,31 @@ internal sealed partial class SqlServerEngine : DbEngine
         return new SqlConnection(builder.ConnectionString);
     }
 
+    /// <summary>Azure SQL's and Microsoft Fabric's Entra ID scope.</summary>
+    public override string? AzureScope => "https://database.windows.net/.default";
+
+    /// <summary>
+    /// Entra ID's token as the connection's access token (SqlClient's own Entra ID modes need a package of their own, and
+    /// would choose the account themselves): the connection string loses its user, password and authentication mode.
+    /// </summary>
+    public override async Task<DbConnection> CreateSignedInAsync(string connectionString, string? database, DataSignIn signIn, CancellationToken cancellationToken)
+    {
+        if (!SignInMethods.IsAzure(signIn.Method))
+        {
+            return await base.CreateSignedInAsync(connectionString, database, signIn, cancellationToken).ConfigureAwait(false);
+        }
+
+        var token = await Cloud.CloudSignIn.AzureTokenAsync(signIn, AzureScope!, cancellationToken).ConfigureAwait(false);
+        var builder = new SqlConnectionStringBuilder(connectionString);
+        builder.Remove("User ID");
+        builder.Remove("Password");
+        builder.Remove("Authentication");
+        builder.IntegratedSecurity = false;
+        var connection = (SqlConnection)Create(builder.ConnectionString, database);
+        connection.AccessToken = token;
+        return connection;
+    }
+
     public override string Quote(string identifier) => "[" + identifier.Replace("]", "]]", StringComparison.Ordinal) + "]";
 
     public override string? DefaultSchema => "dbo";
