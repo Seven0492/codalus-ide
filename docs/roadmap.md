@@ -1251,6 +1251,7 @@ Whether each of these still works on runtime-async code hasn't been tested. Neit
 **Pull requests.**
 - **M74a** (built 2026-12-16, [m74a](checkpoints/m74a.md), [ADR 0138](adr/0138-continuous-testing.md)): continuous testing: `codalus/tests/impacted` in the language host, the saves' changed lines against the last tested text, one run at a time, edits it can't bound running their dependents' tests (a setting, not a question), the status bar item, the Test Explorer's toggle. No per-line stale marks or per-test coverage yet (`TODO(issue)`).
 - **M74b** (built 2026-12-16, [m74b](checkpoints/m74b.md), ADR 0138): the `Codalus.Testing.Avalonia` package, which attaches a picture of each window a failed headless test opened, offered by the Test Explorer to a failed headless test's project; per-test attachments through the plugin API (`TestAttachment.Item`, 1.7.0), MTP and VSTest, shown in the Test Explorer's details with pictures inline. No smoke step, and TRX files don't carry a test's attachments yet (`TODO(issue)`).
+- **M74c** (built 2026-12-16): the smoke test's `testing.continuous` step: in the shipped app, with continuous testing on, saving an edit in one test's body runs that test alone, and turning it off removes the status bar item. The pictures of failed tests have no smoke step yet (`TODO(issue)`).
 
 **Scope.**
 1. **Continuous testing** (`testing.continuous`, off by default; a toggle on the Test Explorer's toolbar):
@@ -4428,3 +4429,4 @@ These are the maintainer decisions this plan depends on. Update the status colum
 - 2026-12-16: D67 settled by defaults pending the maintainer's review, and M75 split into M75a (the analyzers a symbol settles, and CDL0009) and M75b (the UI thread, `Ui.Post`, UI text); M75a built ([m75a](checkpoints/m75a.md), [ADR 0139](adr/0139-architecture-analyzers.md)): CLAUDE.md's rules on process trees, the AOT shell, secrets, model requests, forks and the tools' telemetry are analyzers that fail the build, and the source scans for two of them are gone.
 - 2026-12-16: M75b built ([m75b](checkpoints/m75b.md)): waits on the UI thread, workbench events that touch a control off `Ui.Post`, and literal UI text in code are analyzers too, which completes M75.
 - 2026-12-16: M73b built ([m73b](checkpoints/m73b.md)): the Requests window follows compose services through their diagnostic port, Aspire resources and `dotnet watch` runs.
+- 2026-12-16: M74c built: a smoke step for continuous testing (`testing.continuous`).
