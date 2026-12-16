@@ -348,6 +348,9 @@ public interface IEditorServices
     /// <summary>Run to Click: runs the paused program to a line.</summary>
     Task RunToLineAsync(string path, int line);
 
+    /// <summary>Set Next Statement to a line (the arrow dragged there); false, with the reason in the status bar, when it can't be.</summary>
+    Task<bool> SetNextStatementAsync(string path, int line);
+
     /// <summary>The breakpoint glyph's context menu.</summary>
     void ShowBreakpointMenu(string path, int line, Avalonia.Controls.Control anchor);
 

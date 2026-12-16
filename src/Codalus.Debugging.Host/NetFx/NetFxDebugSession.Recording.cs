@@ -221,6 +221,7 @@ internal sealed partial class NetFxDebugSession
     /// <summary>Step Back (or Reverse Continue, to the oldest): into the thread's recorded history, or further back in it.</summary>
     private async Task StepBackAsync(int threadId, bool oldest)
     {
+        StepBackNote? note = null;
         lock (_gate)
         {
             RequireStopped();
@@ -239,10 +240,17 @@ internal sealed partial class NetFxDebugSession
                 _history = history;
                 _recordedValues ??= new RecordedValues(Types, mt => Process.TypeOfMethodTable(mt));
                 _position = oldest ? 0 : history.Count - 1;
+                if (!oldest)
+                {
+                    // From the live stop: say where Step Back went, which isn't the line before the stop.
+                    note = history.NewestIsRunningStart && history.Running is { } running
+                        ? new StepBackNote(MethodName(history.Calls[running].Function), MethodStart: true)
+                        : new StepBackNote(MethodName(history[_position].Stack[0].Function), MethodStart: false);
+                }
             }
         }
 
-        await ShowPositionAsync().ConfigureAwait(false);
+        await ShowPositionAsync(note).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -445,7 +453,7 @@ internal sealed partial class NetFxDebugSession
         await ShowPositionAsync().ConfigureAwait(false);
     }
 
-    private async Task ShowPositionAsync()
+    private async Task ShowPositionAsync(StepBackNote? note = null)
     {
         RecordedPositionEvent shown;
         string description;
@@ -455,7 +463,7 @@ internal sealed partial class NetFxDebugSession
             ClearHandles();
             var position = history[_position];
             var time = history.Recording.TimeOf(position.Event.Ticks)?.ToString("O", CultureInfo.InvariantCulture);
-            shown = new RecordedPositionEvent((int)history.ThreadId, Recorded: true, _position + 1, history.Count, time);
+            shown = new RecordedPositionEvent((int)history.ThreadId, Recorded: true, _position + 1, history.Count, time, note);
             description = "Recorded: " + Describe(position);
         }
 
@@ -492,9 +500,13 @@ internal sealed partial class NetFxDebugSession
         ClearHandles();
     }
 
+    /// <summary>A recorded function's name as the Call Stack shows it, or "a call" when its module can't be read.</summary>
+    private string MethodName(RecordedFunction function) =>
+        Method(function) is var (info, token) && info is not null ? info.MethodDisplayName(token) : "a call";
+
     private string Describe(RecordedPosition position)
     {
-        var name = Method(position.Stack[0].Function) is var (info, token) && info is not null ? info.MethodDisplayName(token) : "a call";
+        var name = MethodName(position.Stack[0].Function);
         return position.Event.Kind switch
         {
             RecordedEventKind.Enter => name + " was called",

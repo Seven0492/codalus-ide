@@ -58,6 +58,16 @@ public sealed partial class ShellHost
             Command = "debug.returnToLive",
             Tooltip = Localizer.Get("msg.debug.clickToReturnToLive", "Showing a call the recorder saved, not the live program. Click to return to the live program."),
         });
+
+        // The first Step Back from a stop: it goes by calls, not lines, so say where it went.
+        if (position.Note is { } note)
+        {
+            StatusBar.ShowMessage(
+                note.MethodStart
+                    ? Localizer.Format("msg.debug.stepBackToMethodStart", "Step Back goes by your code's calls, not lines: {0} called none of them before this stop, so this is where it began.", note.Method)
+                    : Localizer.Format("msg.debug.stepBackToLastCall", "Step Back goes by your code's calls, not lines: {0} is the last one before this stop.", note.Method),
+                TimeSpan.FromSeconds(10));
+        }
     }
 
     /// <summary>Step Back (Alt+[): the recorded call before the one shown, or the newest one; why it can't, in the status bar.</summary>

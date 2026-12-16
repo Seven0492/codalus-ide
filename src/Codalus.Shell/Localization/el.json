@@ -3734,6 +3734,8 @@
   "msg.debug.statusPaused": "$(debug) Σε παύση",
   "msg.debug.statusRecorded": "$(history) Καταγεγραμμένη κλήση {0} από {1}",
   "msg.debug.statusStarting": "$(debug) Έναρξη…",
+  "msg.debug.stepBackToLastCall": "Το Βήμα πίσω κινείται ανά κλήσεις του κώδικά σας, όχι ανά γραμμές: η {0} είναι η τελευταία πριν από αυτή τη διακοπή.",
+  "msg.debug.stepBackToMethodStart": "Το Βήμα πίσω κινείται ανά κλήσεις του κώδικά σας, όχι ανά γραμμές: η {0} δεν έκανε καμία πριν από αυτή τη διακοπή, οπότε εδώ ξεκίνησε.",
   "msg.debug.stepIntoSpecific.placeholder": "Βήμα προς τα μέσα σε ποια κλήση;",
   "msg.debug.theBuildFailedSoDebuggingDid": "Η δόμηση απέτυχε, οπότε ο εντοπισμός σφαλμάτων δεν ξεκίνησε.",
   "msg.debug.theProgramExitedWithCode": "Το πρόγραμμα τερματίστηκε με κωδικό {0}.",

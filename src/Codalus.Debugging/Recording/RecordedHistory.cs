@@ -265,6 +265,14 @@ public sealed class RecordedHistory
         }
     }
 
+    /// <summary>
+    /// Whether the newest position is the start of the call still running at the stop (<see cref="Running"/>): the
+    /// stopped method called none of the recorded code before the stop, so Step Back from the stop shows its start, past
+    /// the lines between.
+    /// </summary>
+    public bool NewestIsRunningStart => Count > 0 && _thread.Events[_events[^1]].Kind == RecordedEventKind.Enter
+                                        && Running is { } running && Calls[running].Enter == Count - 1;
+
     /// <summary>The call shown at <paramref name="index"/>: the innermost recorded call open there, or the one that
     /// begins or ends there; null when none of its calls began in the recording.</summary>
     public int? CallAt(int index)

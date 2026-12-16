@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Codalus.Shell.ViewModels;
@@ -76,6 +77,32 @@ public sealed class DebugCodalusTests
         ShellFixture.PumpUntil(() => f.Shell.Debugger.State == DebugState.Stopped && f.Shell.ActiveEditor is { Controller: { } c } editor
             && string.Equals(editor.Model.Path, file, StringComparison.OrdinalIgnoreCase) && c.CurrentDebugLine() == Line(file, marker), seconds);
 
+    /// <summary>Presses the current statement's arrow in the breakpoint margin, drags it to <paramref name="to"/> and lets go there.</summary>
+    private static async Task DragArrowAsync(ShellFixture f, int from, int to)
+    {
+        var controller = f.Shell.ActiveEditor!.Controller!;
+        var margin = controller.BreakpointMargin;
+        var view = controller.Editor.TextArea.TextView;
+        controller.Editor.ScrollToLine(Math.Min(from, to));
+        ShellFixture.Pump();
+        view.EnsureVisualLines();
+        Avalonia.Point At(int line)
+        {
+            var visual = view.GetVisualLine(line) ?? throw new InvalidOperationException($"Line {line} isn't shown.");
+            var y = visual.GetTextLineVisualYPosition(visual.TextLines[0], AvaloniaEdit.Rendering.VisualYPosition.LineMiddle) - view.VerticalOffset;
+            return Avalonia.VisualExtensions.TranslatePoint(margin, new Avalonia.Point(margin.Bounds.Width / 2, y), f.Window)!.Value;
+        }
+
+        f.Window.MouseMove(At(from));
+        f.Window.MouseDown(At(from), Avalonia.Input.MouseButton.Left);
+        f.Window.MouseMove(At(to));
+        ShellFixture.Pump();
+        Assert.Equal(from == to ? null : to, margin.DragTarget);
+        f.Window.MouseUp(At(to), Avalonia.Input.MouseButton.Left);
+        ShellFixture.Pump();
+        Assert.Null(margin.DragTarget);
+    }
+
     [AvaloniaFact]
     public async Task Set_next_statement_step_into_specific_returned_values_and_frozen_threads_work_from_their_commands()
     {
@@ -108,6 +135,18 @@ public sealed class DebugCodalusTests
         // A line of another method: refused, and the status bar says why.
         Assert.False(await f.Shell.SetNextStatementAsync(features, Line(features, "features-measure-body")));
         Assert.Contains("a line of the method the thread is in", f.Shell.StatusBar.Message, StringComparison.Ordinal);
+        Assert.Equal(Line(features, "features-nested"), f.Shell.ActiveEditor!.Controller!.CurrentDebugLine());
+
+        // The arrow dragged in the margin: up to the loop's line and back down, nothing run in between. Pressed and
+        // released where it is, it's a click, which toggles the line's breakpoint.
+        await DragArrowAsync(f, Line(features, "features-nested"), Line(features, "features-loop"));
+        await StoppedAtAsync(f, features, "features-loop");
+        await DragArrowAsync(f, Line(features, "features-loop"), Line(features, "features-nested"));
+        await StoppedAtAsync(f, features, "features-nested");
+        await ShellFixture.PumpUntil(() => f.Shell.Locals.Roots.Any(r => r is { Name: "count", Value: "3" }));
+        await DragArrowAsync(f, Line(features, "features-nested"), Line(features, "features-nested"));
+        Assert.NotNull(breakpoints.At(features, Line(features, "features-nested")));
+        breakpoints.Clear();
         Assert.Equal(Line(features, "features-nested"), f.Shell.ActiveEditor!.Controller!.CurrentDebugLine());
 
         // Step Into Specific: the line's three calls; into the outermost, the two inner ones run without a stop.
@@ -182,6 +221,8 @@ public sealed class DebugCodalusTests
         await f.RunAsync("debug.stepBack");
         await ShellFixture.PumpUntil(() => f.Shell.Debugger.InRecordedHistory && f.Shell.Locals.Roots.Any(r => r is { Name: "Shout returned", Value: "\"A-BB!\"" }));
         await StoppedAtAsync(f, features, "features-shout");
+        Assert.Contains("Step Back goes by your code's calls, not lines:", f.Shell.StatusBar.Message, StringComparison.Ordinal);
+        Assert.Contains("Shout is the last one before this stop.", f.Shell.StatusBar.Message, StringComparison.Ordinal);
         Assert.Equal(true, f.Shell.Workbench.Context.GetValue("debugInRecordedHistory"));
         Assert.True(f.Shell.Toolbar.IsInRecordedHistory);
         Assert.Null(f.Shell.Debugger.CurrentStop?.Elapsed); // no PerfTip: the program didn't run

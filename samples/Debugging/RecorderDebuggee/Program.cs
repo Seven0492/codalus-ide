@@ -16,6 +16,7 @@ switch (args.FirstOrDefault())
 
     case "history":
         // The recorded history's test (RecordedHistoryTests): calls, then a stop the debugger steps back from.
+        Calls.Quiet();
         var tally = new Counter();
         var added = Calls.Add(2, 3);
         tally.Next(added);
@@ -113,6 +114,14 @@ internal static class Calls
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static int Add(int a, int b) => a + b;
+
+    /// <summary>A stop that follows no call: Step Back from it shows the method's start (RecordedHistoryTests).</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static int Quiet()
+    {
+        var first = 1;
+        return first + 1; // [quiet]
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static int Fibonacci(int n) => n < 2 ? n : Fibonacci(n - 1) + Fibonacci(n - 2);

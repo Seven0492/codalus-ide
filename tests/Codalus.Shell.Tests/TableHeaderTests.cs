@@ -47,17 +47,68 @@ public sealed class TableHeaderTests
         Assert.Equal(90.0 / 140, narrow[1].Width / narrow[3].Width, 3);
     }
 
+    [Fact]
+    public void A_splitter_s_edge_follows_the_pointer_and_the_columns_after_it_move_with_it()
+    {
+        static double Edge(IReadOnlyList<double> widths, int column) => ColumnsPanel.Layout(widths, 1000)[column] is var c ? c.Left + c.Width : 0;
+        static double Min(int _) => 24;
+
+        // The fill column first (the References window's, Find Results'): a column after it widens, the columns after it
+        // moving with its edge, and the row's end gives the width, the last column first; the fill column and the columns
+        // before the edge stay where they were. Widening it alone narrowed the fill column instead: the columns before
+        // it slid left under a splitter that stayed put.
+        double[] first = [double.NaN, 140, 48, 40, 140];
+        var widths = ColumnsPanel.Resize(first, 2, 10, Min);
+        Assert.Equal([double.NaN, 140, 58, 40, 130], widths);
+        Assert.Equal((Edge(first, 2) + 10, Edge(first, 3) + 10), (Edge(widths, 2), Edge(widths, 3)));
+        Assert.Equal(ColumnsPanel.Layout(first, 1000)[1], ColumnsPanel.Layout(widths, 1000)[1]);
+
+        // Then the column before the last, none under its minimum, where the edge stops.
+        widths = ColumnsPanel.Resize(first, 2, 200, Min);
+        Assert.Equal([double.NaN, 140, 180, 24, 24], widths);
+        Assert.Equal(Edge(first, 2) + 132, Edge(widths, 2));
+        // Narrower, down to its minimum: the last column takes what it gives.
+        widths = ColumnsPanel.Resize(first, 2, -100, Min);
+        Assert.Equal([double.NaN, 140, 24, 40, 164], widths);
+        Assert.Equal(Edge(first, 2) - 24, Edge(widths, 2));
+
+        // The fill column's splitter moves the next column's left edge; the last column's right edge is the row's.
+        widths = ColumnsPanel.Resize(first, 0, 30, Min);
+        Assert.Equal((110.0, Edge(first, 0) + 30), (widths[1], Edge(widths, 0)));
+        Assert.True(ColumnsPanel.CanResize(first, 3));
+        Assert.False(ColumnsPanel.CanResize(first, 4));
+        Assert.Equal(first, ColumnsPanel.Resize(first, 4, 30, Min));
+
+        // The fill column in the middle (the Error List's): left of it, the fill column takes the difference; right of
+        // it, the row's end. A fixed column (an icon's) neither resizes nor gives.
+        double[] middle = [28, 90, double.NaN, 140, 200, 130];
+        bool[] fixedColumns = [true, false, false, false, false, false];
+        Assert.False(ColumnsPanel.CanResize(middle, 0, fixedColumns));
+        widths = ColumnsPanel.Resize(middle, 1, 30, Min, fixedColumns);
+        Assert.Equal([28, 120, double.NaN, 140, 200, 130], widths);
+        Assert.Equal(Edge(middle, 1) + 30, Edge(widths, 1));
+        widths = ColumnsPanel.Resize(middle, 3, 30, Min, fixedColumns);
+        Assert.Equal([28, 90, double.NaN, 170, 200, 100], widths);
+        Assert.Equal((Edge(middle, 3) + 30, Edge(middle, 4) + 30), (Edge(widths, 3), Edge(widths, 4)));
+        Assert.Equal([28, 90, double.NaN, 120, 200, 130], ColumnsPanel.Resize(middle, 2, 20, Min, fixedColumns));
+        Assert.False(ColumnsPanel.CanResize(middle, 5, fixedColumns));
+
+        // Only fixed columns after the fill column (Git Changes' check boxes): its splitter has nothing to resize.
+        Assert.False(ColumnsPanel.CanResize([90, double.NaN, 24, 24], 1, [false, false, true, true]));
+        Assert.True(ColumnsPanel.CanResize([90, double.NaN, 24, 24], 0, [false, false, true, true]));
+    }
+
     [AvaloniaFact]
     public void Headers_of_one_kind_take_each_others_widths_as_a_splitter_moves()
     {
         TableStates.Restore(null);
-        TableHeader Header(string id) => new() { Id = id, Columns = { new TableColumn { Header = "Name" }, new TableColumn { Header = "Size", Width = 60 } } };
+        TableHeader Header(string id) => new() { Id = id, Columns = { new TableColumn { Header = "Name" }, new TableColumn { Header = "Size", Width = 60 }, new TableColumn { Header = "Date", Width = 80 } } };
         var (one, two, other) = (Header("test.shared"), Header("test.shared"), Header("test.other"));
         var window = new Window { Content = new StackPanel { Children = { one, two, other } } };
         window.Show();
 
         one.Resize(1, 40);
-        Assert.Equal(100, two.Widths[1]);
+        Assert.Equal((100.0, 40.0), (two.Widths[1], two.Widths[2]));
         Assert.Equal(60, other.Widths[1]); // another kind's keeps its own
         two.SetWidth(1, 10);
         Assert.Equal(24, one.Widths[1]); // down to the column's minimum
@@ -84,14 +135,15 @@ public sealed class TableHeaderTests
         var header = view.GetVisualDescendants().OfType<TableHeader>().Single();
         await ShellFixture.PumpUntil(() => view.GetVisualDescendants().OfType<ListBoxItem>().Count() == 3);
 
-        // Every title but the icon's has a splitter; the description fills.
-        Assert.Equal(5, header.GetVisualDescendants().OfType<Thumb>().Count());
+        // Every title but the icon's and the last's (its right edge is the row's) has a splitter; the description fills.
+        Assert.Equal(4, header.GetVisualDescendants().OfType<Thumb>().Count());
         Assert.True(double.IsNaN(header.Widths[2]));
 
-        // Dragging Project's splitter widens Project in the header and in every row.
+        // Dragging Project's splitter widens Project in the header and in every row; File moves with its edge, and the
+        // last column gives the width.
         header.Resize(3, 60);
         ShellFixture.Pump();
-        Assert.Equal(200, header.Widths[3]);
+        Assert.Equal((200.0, 200.0, 70.0), (header.Widths[3], header.Widths[4], header.Widths[5]));
         var rowPanel = view.GetVisualDescendants().OfType<ListBoxItem>().First().GetVisualDescendants().OfType<ColumnsPanel>().First();
         Assert.Equal(header.Widths, ColumnsPanel.GetWidths(rowPanel));
         var project = rowPanel.Children.Single(c => ColumnsPanel.GetColumn(c) == 3);
@@ -124,7 +176,7 @@ public sealed class TableHeaderTests
         var restored = new TableHeader { Id = "errorList", Columns = { new TableColumn { Width = 28, IsFixed = true }, new TableColumn { Width = 90, SortKey = "code" }, new TableColumn { SortKey = "description" }, new TableColumn { Width = 140 }, new TableColumn { Width = 200, SortKey = "file" }, new TableColumn { Width = 130 } } };
         var window = new Window { Content = restored };
         window.Show();
-        Assert.Equal([28, 100, double.NaN, 24, 200, 130], restored.Widths);
+        Assert.Equal([28, 100, double.NaN, 24, 200, 70], restored.Widths);
         Assert.Equal("file", restored.SortKey);
         window.Close();
         TableStates.Restore(null);
