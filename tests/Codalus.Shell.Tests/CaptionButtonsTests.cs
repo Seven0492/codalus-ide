@@ -23,7 +23,7 @@ public sealed class CaptionButtonsTests
 
     /// <summary>
     /// Adds the drawn decorations to the window's host as a platform with drawn decorations does (internal in Avalonia
-    /// 12: <c>TopLevelHost.UpdateDrawnDecorations</c>), with every part on, and returns the minimize, maximize and close
+    /// 12: <c>TopLevelHost.UpdateDrawnDecorations</c>, which 12.2.2 changed), with every part on, and returns the minimize, maximize and close
     /// buttons in the overlay over the window.
     /// </summary>
     private static List<Button> Decorate(Window window)
@@ -34,7 +34,16 @@ public sealed class CaptionButtonsTests
         var parts = Nullable.GetUnderlyingType(update.GetParameters()[0].ParameterType);
         Assert.NotNull(parts);
         Assert.True(Application.Current!.TryFindResource(typeof(WindowDrawnDecorations), null, out var theme));
-        update.Invoke(host, [Enum.ToObject(parts, 0xFF), WindowState.Normal, Assert.IsType<ControlTheme>(theme)]);
+        // By name: 12.2.2 added hasFullscreenPopover (true only for a full-screen window's title bar).
+        var args = update.GetParameters().Select(p => p.Name switch
+        {
+            "parts" => Enum.ToObject(parts, 0xFF),
+            "windowState" => WindowState.Normal,
+            "hasFullscreenPopover" => false,
+            "theme" => Assert.IsType<ControlTheme>(theme),
+            _ => throw new InvalidOperationException($"TopLevelHost.UpdateDrawnDecorations has a parameter this test doesn't know: {p.Name}"),
+        }).ToArray();
+        update.Invoke(host, args);
         ShellFixture.RenderFrame(window);
 
         // Over the window, not in it (Dock's tool windows have a PART_CloseButton too).
