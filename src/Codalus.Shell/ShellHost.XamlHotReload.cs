@@ -10,8 +10,8 @@ using Codalus.Workbench.Projects;
 namespace Codalus.Shell;
 
 /// <summary>
-/// XAML Hot Reload and failed bindings (M64, ADR 0103, D56), through the live agent an Avalonia app (or a WPF app on
-/// Windows) gets when it is run or debugged from here (<see cref="AddLiveAgent"/>):
+/// XAML Hot Reload and failed bindings (M64, ADR 0103, D56; MAUI in M72b, ADR 0135), through the live agent an Avalonia,
+/// MAUI or (on Windows) WPF app gets when it is run or debugged from here (<see cref="AddLiveAgent"/>):
 /// <list type="bullet">
 /// <item>A saved <c>.axaml</c> or <c>.xaml</c> file is loaded again into each live instance of its <c>x:Class</c> in
 /// the running app (<c>debug.xamlHotReload</c>, on by default). What can't be applied (a changed <c>x:Class</c>, a
@@ -189,12 +189,6 @@ public sealed partial class ShellHost
             }
 
             var owner = Solutions.Projects.Values.FirstOrDefault(p => p.Items.Any(i => SolutionService.PathComparer.Equals(i.Path, path)));
-            if (owner is not null && PreviewService.DialectOf(path, owner) == PreviewDialect.Maui)
-            {
-                // TODO(issue): MAUI's XAML Hot Reload through an in-app agent (M72b); the running app here is Avalonia's or WPF's.
-                return null;
-            }
-
             string loader = "-", assembly = "-", uri = "-";
             var compiled = false;
             if (owner is null || PreviewService.DialectOf(path, owner) == PreviewDialect.Avalonia)

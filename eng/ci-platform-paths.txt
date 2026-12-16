@@ -20,6 +20,7 @@ src/Plugins/Codalus.Plugins.DotNetTest/
 # MSBuild and the build host
 src/Codalus.Projects.Host/
 # The MAUI previewer: MAUI drawn with each OS's native Skia and HarfBuzz, published per platform (M72a, ADR 0134)
+src/Codalus.Maui.LiveAgent/
 src/Codalus.Previewer.Maui/
 # Rendering, single instance, installation and updates
 src/Codalus.Shell/Program.cs

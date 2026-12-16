@@ -5,7 +5,8 @@ using Codalus.Workbench.Previewer;
 namespace Codalus.Shell.Tests;
 
 /// <summary>
-/// M72a (ADR 0134) in the headless shell on samples/Maui, on every OS: a MAUI page's <c>.xaml</c> goes to the MAUI
+/// M72a (ADR 0134) in the headless shell on samples/Maui, on every OS: the app gets MAUI's live agent (M72b, ADR 0135),
+/// and a MAUI page's <c>.xaml</c> goes to the MAUI
 /// previewer. The library's page builds the library and renders at a phone's size with the app's styles and the theme
 /// picker; a click selects in the XAML what it hits, an edit renders again and an error says its line. The app's own
 /// page renders without a build of the app (its targets are a device's).
@@ -21,6 +22,11 @@ public sealed class MauiPreviewerShellTests
         f.Shell.Trust.Trust(Path.GetDirectoryName(folder)!);
         await f.Shell.OpenSolutionAsync(Path.Combine(folder, "Maui.slnx"));
         await ShellFixture.PumpUntil(() => f.Shell.Solutions.Projects.Count == 2 && f.Shell.Solutions.Progress is { Completed: true }, seconds: 240);
+
+        // M72b: the app runs with MAUI's live agent (shipped beside the previewer); the library doesn't run.
+        var agent = f.Shell.LiveAgentFor(Path.Combine(folder, "TodoApp", "TodoApp.csproj"));
+        Assert.Equal(Path.Combine("liveagent", PreviewService.MauiLiveAgentFileName), Path.GetRelativePath(Path.GetDirectoryName(PreviewService.ResolveMauiPreviewer()!)!, agent ?? "(none)"));
+        Assert.True(File.Exists(agent), agent);
 
         var path = Path.Combine(folder, "MauiViews", "Views", "TodoPage.xaml");
         var document = await f.Shell.OpenFileAsync(path, preview: false, null);
