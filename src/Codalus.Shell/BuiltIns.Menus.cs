@@ -425,6 +425,7 @@ internal static partial class BuiltIns
             Item(ToolsDataMenu, "data.explorer", "1-data"),
             Item(ToolsDataMenu, "data.addConnection", "1-data"),
             Item(ToolsDataMenu, "data.newQuery", "1-data"),
+            Item(ToolsDataMenu, "data.compareSchemas", "2-compare"),
             Item(Tools, "tools.templates", "2-templates"),
             Item(Tools, "snippets.manager", "2-templates"),
             Item(Tools, "tools.externalTools", "3-external-config"),
