@@ -1,6 +1,7 @@
 using System.Text;
 using Codalus.Platform.Pty;
 using Codalus.Terminal;
+using Codalus.Tests;
 
 namespace Codalus.Workbench.Tests;
 
@@ -25,6 +26,19 @@ public sealed class PseudoTerminalTests
         }
 
         return true;
+    }
+
+    private static string Snapshot(PseudoTerminal pty)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pty.ProcessId);
+            return ProcessSnapshot.Describe(process);
+        }
+        catch (ArgumentException)
+        {
+            return $"pid {pty.ProcessId} is gone (exit code {pty.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "not reported"})";
+        }
     }
 
     private static (PseudoTerminal Pty, VirtualTerminal Terminal, StringBuilder Raw) Start(string file, string[] args, int columns = 80, int rows = 24)
@@ -145,9 +159,11 @@ public sealed class PseudoTerminalTests
         var (pty, terminal, raw) = Start(file, args, 100, 30);
         using (pty)
         {
-            Assert.True(await WaitUntilAsync(() => terminal.ScreenText().Contains("ready", StringComparison.Ordinal)), "Output: " + raw);
+            // Windows PowerShell drew its window and printed nothing in 20 s (Windows others, PR #760's run 49826942050):
+            // the failure says what it was doing.
+            Assert.True(await WaitUntilAsync(() => terminal.ScreenText().Contains("ready", StringComparison.Ordinal)), $"Output: {raw}\nThe program: {Snapshot(pty)}");
             pty.Resize(60, 20);
-            Assert.True(await WaitUntilAsync(() => terminal.ScreenText().Contains("resized: 20 60", StringComparison.Ordinal)), "Output: " + raw);
+            Assert.True(await WaitUntilAsync(() => terminal.ScreenText().Contains("resized: 20 60", StringComparison.Ordinal)), $"Output: {raw}\nThe program: {Snapshot(pty)}");
             pty.Kill();
             Assert.True(await WaitUntilAsync(() => pty.ExitCode is not null, 30));
         }

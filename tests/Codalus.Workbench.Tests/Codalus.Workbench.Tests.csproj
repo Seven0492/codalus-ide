@@ -37,6 +37,8 @@
     <Compile Include="..\Shared\MSBuildQuery.cs" Link="Shared\MSBuildQuery.cs" />
     <!-- When a program the scripted adapter started started, as it wrote it (DebugStartAgainTests). -->
     <Compile Include="..\Shared\ProcessStamp.cs" Link="Shared\ProcessStamp.cs" />
+    <!-- What a process a test waits on is doing, for its failure message (PseudoTerminalTests, EnvironmentCheckTests). -->
+    <Compile Include="..\Shared\ProcessSnapshot.cs" Link="Shared\ProcessSnapshot.cs" />
     <!-- Godot for the tests that run a game, and samples/Godot copied and imported (ADR 0121). -->
     <Compile Include="..\Shared\GodotSample.cs" Link="Shared\GodotSample.cs" />
   </ItemGroup>
