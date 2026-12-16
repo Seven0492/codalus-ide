@@ -253,6 +253,7 @@ public sealed partial class DebugAdapter : IDebugAdapter
     /// <c>runInTerminal</c> and answers it through the terminal.
     /// </summary>
     /// <param name="compiler">Answers the Codalus debugger's <c>codalus/compileExpression</c> (M58): the expressions its evaluator doesn't read.</param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "A debug adapter: the program it launches inherits its environment")]
     public static async Task<DebugAdapter> StartAsync(DebugAdapterStartInfo info, CancellationToken cancellationToken, ITerminalLauncher? terminal = null, Func<CompileExpressionArguments, CancellationToken, Task<CompileExpressionResponse>>? compiler = null)
     {
         var launch = new ProcessLaunchInfo(info.Program, info.Arguments)

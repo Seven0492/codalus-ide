@@ -578,6 +578,7 @@ public sealed partial class DataTunnels : IAsyncDisposable
 
     // ------------------------------------------------------------------ processes
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "ssh and kubectl, the user's CLIs, for a database connection's tunnel (ADR 0121)")]
     private Tunnel Start(string id, DataTunnel tunnel, DatabaseEndpoint target)
     {
         if (tunnel.Kind == DataTunnel.Ssh && tunnel.KeyFile?.Trim() is { Length: > 0 } key && !File.Exists(ExpandHome(key)))
@@ -643,6 +644,7 @@ public sealed partial class DataTunnels : IAsyncDisposable
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "ssh and kubectl, the user's CLIs, for a database connection's tunnel (ADR 0121)")]
     private static async Task<(int ExitCode, string Output, string Error)> RunAsync(string program, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         await Codalus.Rpc.ProcessEnvironment.WhenReadyAsync(cancellationToken).ConfigureAwait(false);

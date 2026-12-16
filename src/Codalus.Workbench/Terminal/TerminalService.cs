@@ -364,6 +364,7 @@ public sealed class TerminalService : IDisposable
         return Launch(launch.Title, launch.Program, launch.Arguments, launch.WorkingDirectory, env, columns, rows, null);
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "The integrated terminal, the user's own")]
     private TerminalSession Launch(string name, string program, IReadOnlyList<string> arguments, string workingDirectory, Dictionary<string, string> environment, int columns, int rows, Action<string>? outputText)
     {
         var terminal = new VirtualTerminal(columns, rows, Scrollback);

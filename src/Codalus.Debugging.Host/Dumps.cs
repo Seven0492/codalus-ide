@@ -354,6 +354,7 @@ internal sealed class Dumps : IDisposable
     /// access granted and the machine idle (memory 88% free, runs 48733025241 and 48769541126), where other runs wrote the
     /// same 5.3 GB dump in under 2 minutes. Empty elsewhere.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "macOS's sample, on a createdump that timed out, for its native stacks")]
     private static string SampleCreatedumps(int processId, string path)
     {
         if (!OperatingSystem.IsMacOS() || !File.Exists("/usr/bin/sample"))

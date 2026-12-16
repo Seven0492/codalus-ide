@@ -116,6 +116,7 @@ public sealed partial class JsDebugAdapter : IDebugAdapter
     /// Starts <paramref name="serverScript"/> (<c>js-debug/src/dapDebugServer.js</c>) on <paramref name="node"/>,
     /// connects to it and sends <c>initialize</c>. <paramref name="adapterId"/> is the launch type (<c>pwa-chrome</c>).
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "The browser debugger (Node)")]
     public static async Task<JsDebugAdapter> StartAsync(string node, string serverScript, string adapterId, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(node)

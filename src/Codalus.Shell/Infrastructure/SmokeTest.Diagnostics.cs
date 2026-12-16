@@ -121,6 +121,7 @@ internal sealed partial class SmokeTest
     /// macOS: the system's <c>sample</c> records each process's native stacks for 2 seconds into
     /// <c>&lt;name&gt;-&lt;process id&gt;.txt</c> in the logs folder, without waiting; says which, or null elsewhere.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "ps and dotnet-stack, for a failed step's diagnostics; CI sets the variables for the run")]
     private string? SampleNative(string name, IEnumerable<int> processIds)
     {
         if (!OperatingSystem.IsMacOS() || !File.Exists("/usr/bin/sample"))
@@ -198,6 +199,7 @@ internal sealed partial class SmokeTest
     /// alone after <paramref name="limit"/>: ending a process tree lists the system's processes, which is what blocks when
     /// ps does (the macOS runner, blazor.wasmDebug).
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "ps and dotnet-stack, for a failed step's diagnostics; CI sets the variables for the run")]
     private static string RunTool(string program, TimeSpan limit, params string[] arguments)
     {
         try
