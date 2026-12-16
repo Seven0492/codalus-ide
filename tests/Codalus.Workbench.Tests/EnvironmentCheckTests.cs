@@ -222,7 +222,7 @@ public sealed partial class EnvironmentCheckTests : IDisposable
             var written = File.Exists(file) ? $"the file holds {new FileInfo(file).Length} bytes" : "no file";
             // PowerShell ran none of its command in 30 s again, with .NET's calls and not among the runner's busiest
             // processes (Windows others, PR #760's run 49826942050): what it was doing, before the run is cancelled.
-            var doing = ProcessSnapshot.DescribeStartedSince(Path.GetFileNameWithoutExtension(program), started);
+            var doing = ProcessSnapshot.DescribeStartedSince(Path.GetFileNameWithoutExtension(program), started) + " " + ProcessSnapshot.DescribeDefender();
             await cancel.CancelAsync();
             await ((Task)run).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
             Assert.Fail($"{program} wrote no process id to {file} in 30 s ({written}); its run {state}. {doing}");

@@ -153,15 +153,22 @@ public sealed class PseudoTerminalTests
     {
         // Unix: SIGWINCH goes to the terminal's foreground process group; the trap runs between two sleeps.
         // Windows: ConPTY has no signal for it; the program's console is the new size the next time it looks.
+        // The command's first statement leaves a file, so a failure tells a command that never began from output that
+        // never arrived.
+        var began = Path.Combine(Path.GetTempPath(), $"codalus-pty-began-{Guid.NewGuid():N}");
         var (file, args) = OperatingSystem.IsWindows()
-            ? ("powershell.exe", new[] { "-NoProfile", "-Command", "$w = [Console]::WindowWidth; Write-Host ready; while ([Console]::WindowWidth -eq $w) { Start-Sleep -Milliseconds 50 }; Write-Host ('resized: ' + [Console]::WindowHeight + ' ' + [Console]::WindowWidth)" })
-            : ("/bin/sh", new[] { "-c", "trap 'echo resized: $(stty size)' WINCH; echo ready; while :; do sleep 0.1; done" });
+            ? ("powershell.exe", new[] { "-NoProfile", "-Command", $"[System.IO.File]::WriteAllText('{began}', 'began'); $w = [Console]::WindowWidth; Write-Host ready; while ([Console]::WindowWidth -eq $w) {{ Start-Sleep -Milliseconds 50 }}; Write-Host ('resized: ' + [Console]::WindowHeight + ' ' + [Console]::WindowWidth)" })
+            : ("/bin/sh", new[] { "-c", $"echo began > '{began}'; trap 'echo resized: $(stty size)' WINCH; echo ready; while :; do sleep 0.1; done" });
         var (pty, terminal, raw) = Start(file, args, 100, 30);
         using (pty)
         {
-            // Windows PowerShell drew its window and printed nothing in 20 s (Windows others, PR #760's run 49826942050):
-            // the failure says what it was doing.
-            Assert.True(await WaitUntilAsync(() => terminal.ScreenText().Contains("ready", StringComparison.Ordinal)), $"Output: {raw}\nThe program: {Snapshot(pty)}");
+            // Windows PowerShell drew its window and printed nothing in 20 s, twice (Windows others, PR #760's runs
+            // 49826942050 and 49912036604, docs/ci-flakes.md): the failure says whether its command began, what it was
+            // doing, and how busy Defender was, which scans a command before Windows PowerShell runs it (AMSI).
+            var ready = await WaitUntilAsync(() => terminal.ScreenText().Contains("ready", StringComparison.Ordinal));
+            var why = ready ? string.Empty : $"Output: {raw}\nIts command {(File.Exists(began) ? "began" : "hadn't begun")}. The program: {Snapshot(pty)}\n{ProcessSnapshot.DescribeDefender()}";
+            File.Delete(began);
+            Assert.True(ready, why);
             pty.Resize(60, 20);
             Assert.True(await WaitUntilAsync(() => terminal.ScreenText().Contains("resized: 20 60", StringComparison.Ordinal)), $"Output: {raw}\nThe program: {Snapshot(pty)}");
             pty.Kill();

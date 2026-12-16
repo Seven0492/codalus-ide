@@ -84,12 +84,52 @@ internal static class ProcessSnapshot
         return string.Join(", ", states.Select(s => $"{s.Value} {s.Key}"));
     }
 
+    /// <summary>
+    /// Microsoft Defender's engine (<c>MsMpEng</c>), on Windows: the CPU it has used and its working set, or why that
+    /// can't be read (a protected process). Windows PowerShell has Defender scan each command before running it (AMSI).
+    /// </summary>
+    public static string DescribeDefender()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return string.Empty;
+        }
+
+        var engines = Process.GetProcessesByName("MsMpEng");
+        if (engines.Length == 0)
+        {
+            return "Defender: no MsMpEng running";
+        }
+
+        var described = new List<string>();
+        foreach (var engine in engines)
+        {
+            using (engine)
+            {
+                try
+                {
+                    described.Add(string.Create(CultureInfo.InvariantCulture, $"pid {engine.Id}, CPU {engine.TotalProcessorTime.TotalSeconds:0.0} s since it started, {engine.WorkingSet64 / (1024 * 1024)} MB"));
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    described.Add($"pid {engine.Id} running ({ex.Message})");
+                }
+            }
+        }
+
+        return "Defender: MsMpEng " + string.Join("; ", described);
+    }
+
     private static string Modules(Process process)
     {
         try
         {
             var modules = process.Modules.Cast<ProcessModule>().Select(m => m.ModuleName).ToList();
-            return $"{modules.Count} modules, the last {Math.Min(12, modules.Count)}: {string.Join(", ", modules.TakeLast(12))}";
+            // Whether it reached the antimalware scan interface (amsi.dll) and Defender's provider (MpOav.dll, MpClient.dll).
+            string[] scanners = ["amsi.dll", "MpOav.dll", "MpClient.dll"];
+            var scanning = scanners.Where(s => modules.Contains(s, StringComparer.OrdinalIgnoreCase)).ToList();
+            var scan = OperatingSystem.IsWindows() ? $"; scanners loaded: {(scanning.Count == 0 ? "none" : string.Join(", ", scanning))}" : string.Empty;
+            return $"{modules.Count} modules, the last {Math.Min(12, modules.Count)}: {string.Join(", ", modules.TakeLast(12))}{scan}";
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
         {
