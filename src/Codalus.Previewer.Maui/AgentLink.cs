@@ -13,13 +13,39 @@ internal static class AgentLink
 {
     private static readonly TimeSpan s_uiTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// A connection to the IDE's loopback port, again with a fresh socket when .NET's retry of an interrupted
+    /// <c>connect()</c> throws on a connection that was made (macOS, EISCONN or EALREADY after EINTR; the Avalonia
+    /// agent's <c>StartupHook.Connect</c>, macOS CI run 49778021747).
+    /// </summary>
+    private static TcpClient Connect(int port)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var client = new TcpClient(AddressFamily.InterNetwork);
+            try
+            {
+                client.Connect(System.Net.IPAddress.Loopback, port);
+                return client;
+            }
+            catch (SocketException ex) when (attempt < 5 && ex.SocketErrorCode is SocketError.IsConnected or SocketError.AlreadyInProgress or SocketError.Interrupted)
+            {
+                client.Dispose();
+            }
+            catch
+            {
+                client.Dispose();
+                throw;
+            }
+        }
+    }
+
     /// <summary>Serves requests until the IDE closes the connection (on the calling thread; never throws).</summary>
     public static void Serve(int port, string token, Func<string[], string> handle)
     {
         try
         {
-            using var client = new TcpClient();
-            client.Connect("127.0.0.1", port);
+            using var client = Connect(port);
             client.NoDelay = true;
             using var stream = client.GetStream();
             using var reader = new StreamReader(stream, new UTF8Encoding(false));
