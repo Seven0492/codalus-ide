@@ -21,6 +21,7 @@
     <Project Path="src/Codalus.Debugging.Host/Codalus.Debugging.Host.csproj" />
     <Project Path="src/Codalus.Debugging.StartupHook/Codalus.Debugging.StartupHook.csproj" />
     <Project Path="src/Codalus.Previewer.Agent/Codalus.Previewer.Agent.csproj" />
+    <Project Path="src/Codalus.Previewer.Maui/Codalus.Previewer.Maui.csproj" />
     <Project Path="src/Codalus.Previewer.Wpf/Codalus.Previewer.Wpf.csproj" />
     <Project Path="src/Codalus.WinForms.Designer/Codalus.WinForms.Designer.csproj" />
     <Project Path="src/Codalus.WinForms.DesignTools.Protocol/Codalus.WinForms.DesignTools.Protocol.csproj" />

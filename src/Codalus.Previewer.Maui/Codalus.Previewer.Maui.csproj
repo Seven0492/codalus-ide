@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!--
+      The .NET MAUI previewer's designer host (M72a, ADR 0134): MAUI pages loaded from the edited XAML by MAUI's own
+      loader in design mode, drawn by Avalonia's MAUI handlers (Avalonia.Controls.Maui, MIT) on Avalonia's headless
+      platform with Skia, and sent as frames over Avalonia's remote protocol. Its own MAUI and Avalonia, so it runs on
+      every OS without the MAUI workloads; the previewed project's assemblies load into it.
+    -->
+    <RollForward>Major</RollForward>
+    <AssemblyName>codalus-mauipreviewer</AssemblyName>
+    <RootNamespace>Codalus.Previewer.Maui</RootNamespace>
+    <Description>Codalus IDE: the .NET MAUI previewer's designer host (M72a, ADR 0134). Runs the user's code, only for trusted folders.</Description>
+    <UseAppHost>false</UseAppHost>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <IsTrimmable>false</IsTrimmable>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Its build targets expect a MAUI app's (Resizetizer's images, Avalonia's resources): this host has neither. -->
+    <PackageReference Include="Avalonia.Controls.Maui" ExcludeAssets="build;buildTransitive" />
+    <PackageReference Include="Microsoft.Maui.Controls.Core" />
+    <PackageReference Include="Microsoft.Maui.Controls.Xaml" />
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Avalonia's remote protocol, the codec the workbench speaks (ADR 0048): the designer host answers in it. -->
+    <Compile Include="..\Codalus.Workbench\Previewer\RemoteProtocol.cs" Link="Protocol\RemoteProtocol.cs" />
+  </ItemGroup>
+
+  <!--
+    SkiaSharp and HarfBuzzSharp carry their native libraries' symbols (about 110 MB per Windows RID): the previewer ships
+    the libraries without them (deps.json lists only what is copied, since it is built from the same items).
+  -->
+  <Target Name="CodalusDropNativeSymbols" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -189,6 +189,12 @@ public sealed partial class ShellHost
             }
 
             var owner = Solutions.Projects.Values.FirstOrDefault(p => p.Items.Any(i => SolutionService.PathComparer.Equals(i.Path, path)));
+            if (owner is not null && PreviewService.DialectOf(path, owner) == PreviewDialect.Maui)
+            {
+                // TODO(issue): MAUI's XAML Hot Reload through an in-app agent (M72b); the running app here is Avalonia's or WPF's.
+                return null;
+            }
+
             string loader = "-", assembly = "-", uri = "-";
             var compiled = false;
             if (owner is null || PreviewService.DialectOf(path, owner) == PreviewDialect.Avalonia)
