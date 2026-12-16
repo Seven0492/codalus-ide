@@ -3734,6 +3734,8 @@
   "msg.debug.statusPaused": "$(debug) En pausa",
   "msg.debug.statusRecorded": "$(history) Llamada grabada {0} de {1}",
   "msg.debug.statusStarting": "$(debug) Iniciando…",
+  "msg.debug.stepBackToLastCall": "Paso atrás avanza por las llamadas de su código, no por líneas: {0} es la última antes de esta detención.",
+  "msg.debug.stepBackToMethodStart": "Paso atrás avanza por las llamadas de su código, no por líneas: {0} no hizo ninguna antes de esta detención, así que aquí es donde empezó.",
   "msg.debug.stepIntoSpecific.placeholder": "¿En qué llamada se va a entrar?",
   "msg.debug.theBuildFailedSoDebuggingDid": "Error de compilación, por lo que la depuración no se inició.",
   "msg.debug.theProgramExitedWithCode": "El programa finalizó con el código {0}.",

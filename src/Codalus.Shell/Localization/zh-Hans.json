@@ -3734,6 +3734,8 @@
   "msg.debug.statusPaused": "$(debug) 已暂停",
   "msg.debug.statusRecorded": "$(history) 录制的调用 {0}/{1}",
   "msg.debug.statusStarting": "$(debug) 正在启动…",
+  "msg.debug.stepBackToLastCall": "后退一步按代码的调用移动，而不是按行移动: {0} 是此次停止前的最后一次调用。",
+  "msg.debug.stepBackToMethodStart": "后退一步按代码的调用移动，而不是按行移动: {0} 在此次停止前没有进行任何调用，因此这里是它开始的位置。",
   "msg.debug.stepIntoSpecific.placeholder": "要进入哪个调用？",
   "msg.debug.theBuildFailedSoDebuggingDid": "生成失败，因此未开始调试。",
   "msg.debug.theProgramExitedWithCode": "程序已退出，代码为 {0}。",

@@ -3734,6 +3734,8 @@
   "msg.debug.statusPaused": "$(debug) Angehalten",
   "msg.debug.statusRecorded": "$(history) Aufgezeichneter Aufruf {0} von {1}",
   "msg.debug.statusStarting": "$(debug) Wird gestartet…",
+  "msg.debug.stepBackToLastCall": "Schritt zurück geht nach den Aufrufen Ihres Codes, nicht nach Zeilen: {0} ist der letzte vor diesem Halt.",
+  "msg.debug.stepBackToMethodStart": "Schritt zurück geht nach den Aufrufen Ihres Codes, nicht nach Zeilen: {0} hat vor diesem Halt keinen davon ausgeführt, daher beginnt die Methode hier.",
   "msg.debug.stepIntoSpecific.placeholder": "Einzelschritt in welchen Aufruf?",
   "msg.debug.theBuildFailedSoDebuggingDid": "Der Build ist fehlgeschlagen, daher wurde das Debuggen nicht gestartet.",
   "msg.debug.theProgramExitedWithCode": "Das Programm wurde mit Code {0} beendet.",

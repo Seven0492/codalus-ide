@@ -3734,6 +3734,8 @@
   "msg.debug.statusPaused": "$(debug) 一時停止中",
   "msg.debug.statusRecorded": "$(history) 記録された呼び出し {0} / {1}",
   "msg.debug.statusStarting": "$(debug) 開始しています…",
+  "msg.debug.stepBackToLastCall": "ステップ バックは行単位ではなく、コードの呼び出し単位で移動します: {0} がこの停止の前の最後の呼び出しです。",
+  "msg.debug.stepBackToMethodStart": "ステップ バックは行単位ではなく、コードの呼び出し単位で移動します: {0} はこの停止の前に呼び出しを行っていないため、ここがその開始位置です。",
   "msg.debug.stepIntoSpecific.placeholder": "ステップ インする呼び出しを選択してください",
   "msg.debug.theBuildFailedSoDebuggingDid": "ビルドに失敗したため、デバッグは開始されませんでした。",
   "msg.debug.theProgramExitedWithCode": "プログラムはコード {0} で終了しました。",

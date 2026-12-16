@@ -221,6 +221,8 @@ public sealed class DebugCodalusTests
         await f.RunAsync("debug.stepBack");
         await ShellFixture.PumpUntil(() => f.Shell.Debugger.InRecordedHistory && f.Shell.Locals.Roots.Any(r => r is { Name: "Shout returned", Value: "\"A-BB!\"" }));
         await StoppedAtAsync(f, features, "features-shout");
+        Assert.Contains("Step Back goes by your code's calls, not lines:", f.Shell.StatusBar.Message, StringComparison.Ordinal);
+        Assert.Contains("Shout is the last one before this stop.", f.Shell.StatusBar.Message, StringComparison.Ordinal);
         Assert.Equal(true, f.Shell.Workbench.Context.GetValue("debugInRecordedHistory"));
         Assert.True(f.Shell.Toolbar.IsInRecordedHistory);
         Assert.Null(f.Shell.Debugger.CurrentStop?.Elapsed); // no PerfTip: the program didn't run

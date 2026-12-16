@@ -3734,6 +3734,8 @@
   "msg.debug.statusPaused": "$(debug) In pausa",
   "msg.debug.statusRecorded": "$(history) Chiamata registrata {0} di {1}",
   "msg.debug.statusStarting": "$(debug) Avvio…",
+  "msg.debug.stepBackToLastCall": "Passo indietro procede per chiamate del codice, non per righe: {0} è l'ultima prima di questa interruzione.",
+  "msg.debug.stepBackToMethodStart": "Passo indietro procede per chiamate del codice, non per righe: {0} non ne ha fatte prima di questa interruzione, quindi è qui che è iniziato.",
   "msg.debug.stepIntoSpecific.placeholder": "In quale chiamata eseguire l'istruzione?",
   "msg.debug.theBuildFailedSoDebuggingDid": "La compilazione non è riuscita, quindi il debug non è stato avviato.",
   "msg.debug.theProgramExitedWithCode": "Il programma è terminato con il codice {0}.",
