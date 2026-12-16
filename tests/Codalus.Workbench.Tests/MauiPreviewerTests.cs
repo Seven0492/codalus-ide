@@ -125,6 +125,11 @@ public sealed class MauiPreviewerTests(MauiFixture maui, ITestOutputHelper outpu
 
     private static bool Has(PreviewFrame frame, Func<byte, byte, byte, bool> pixel) => frame.Data.Chunk(4).Any(p => pixel(p[0], p[1], p[2]));
 
+    /// <summary>The frame's most common colors (as RGB), for a failed color check to say what it drew (macOS CI, run 49798391907).</summary>
+    private static string Colors(PreviewFrame frame) => $"{frame.Format} {frame.Width}x{frame.Height}, its colors: " + string.Join(", ", frame.Data.Chunk(4)
+        .GroupBy(p => (p[0], p[1], p[2])).OrderByDescending(g => g.Count()).Take(8)
+        .Select(g => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"#{g.Key.Item1:X2}{g.Key.Item2:X2}{g.Key.Item3:X2} ×{g.Count()}")));
+
     [Fact]
     public async Task A_page_renders_at_a_phones_size_follows_edits_and_reports_errors()
     {
@@ -139,7 +144,7 @@ public sealed class MauiPreviewerTests(MauiFixture maui, ITestOutputHelper outpu
         Assert.Equal(PreviewPixelFormat.Rgba8888, first.Frame.Format);
 
         // The app's Styles.xaml gives the button its Primary color (#512BD4).
-        Assert.True(Has(first.Frame, (r, g, b) => r is > 70 and < 90 && g is > 35 and < 50 && b > 200), "the button has App.xaml's Primary color");
+        Assert.True(Has(first.Frame, (r, g, b) => r is > 70 and < 90 && g is > 35 and < 50 && b > 200), "the button has App.xaml's Primary color: " + Colors(first.Frame) + "\n" + session.RecentOutput);
 
         // The root is of its x:Class: the library's own control (Badge, in a clr-namespace without an assembly) and
         // the class's event handler (Clicked="OnAddClicked") are found, so the loader has nothing to report. The badge
@@ -148,7 +153,7 @@ public sealed class MauiPreviewerTests(MauiFixture maui, ITestOutputHelper outpu
         Assert.DoesNotContain("OnAddClicked", session.RecentOutput, StringComparison.Ordinal);
         var counted = await ShowAsync(session, xaml.Replace("Count=\"{Binding RemainingCount}\"", "Count=\"3\"", StringComparison.Ordinal));
         Assert.True(counted.Succeeded, counted.Error);
-        Assert.True(Has(counted.Frame!, (r, g, b) => r > 240 && g is > 150 and < 180 && b < 20), "the orange badge is drawn\n" + session.RecentOutput);
+        Assert.True(Has(counted.Frame!, (r, g, b) => r > 240 && g is > 150 and < 180 && b < 20), "the orange badge is drawn: " + Colors(counted.Frame!) + "\n" + session.RecentOutput);
 
         // A handler the class doesn't have is skipped and logged, not an error.
         var missing = await ShowAsync(session, xaml.Replace("OnAddClicked", "OnRemoveClicked", StringComparison.Ordinal));
@@ -242,7 +247,7 @@ public sealed class MauiPreviewerTests(MauiFixture maui, ITestOutputHelper outpu
         await using var session = await StartAsync(Path.Combine(maui.App, "TodoApp.csproj"), assembly: string.Empty);
         var light = await ShowAsync(session, page, "/AboutPage.xaml", assembly: string.Empty);
         Assert.True(light.Succeeded, light.Error + "\n" + session.RecentOutput);
-        Assert.True(Has(light.Frame!, (r, g, b) => r > 250 && g > 250 && b > 250), "a light page");
+        Assert.True(Has(light.Frame!, (r, g, b) => r > 250 && g > 250 && b > 250), "a light page: " + Colors(light.Frame!));
 
         Assert.True(await session.SetThemeAsync("Dark", Ct), "the previewer answers the theme");
         var dark = await ShowAsync(session, page, "/AboutPage.xaml", assembly: string.Empty);

@@ -66,6 +66,7 @@ internal sealed class MauiDesigner(string? assemblyPath)
     private double _scale = 1;
     private bool _bgra;
     private long _sequence;
+    private Avalonia.Platform.PixelFormat? _drawnFormat;
     private byte[]? _lastPixels;
     private int _generation;
 
@@ -630,8 +631,18 @@ internal sealed class MauiDesigner(string? assemblyPath)
             }
 
             _lastPixels = pixels;
+
+            // Skia draws in its platform's byte order: BGRA on Windows and Linux. The frame says which order it sends, so
+            // the pixels are turned only when Skia's order isn't the one the client asked for. The first macOS run of the
+            // tests found no button of App.xaml's color (run 49798391907): the log says which order Skia drew in there.
+            if (_drawnFormat != bitmap.Format)
+            {
+                _drawnFormat = bitmap.Format;
+                Log($"Frames are drawn in {bitmap.Format?.ToString() ?? "an unknown pixel format"}.");
+            }
+
             var data = pixels;
-            if (!_bgra)
+            if (_bgra == (bitmap.Format == Avalonia.Platform.PixelFormat.Rgba8888))
             {
                 data = (byte[])pixels.Clone();
                 for (var i = 0; i + 3 < data.Length; i += 4)
