@@ -3734,6 +3734,8 @@
   "msg.debug.statusPaused": "$(debug) En pause",
   "msg.debug.statusRecorded": "$(history) Appel enregistré {0} sur {1}",
   "msg.debug.statusStarting": "$(debug) Démarrage…",
+  "msg.debug.stepBackToLastCall": "Pas en arrière avance par les appels de votre code, pas par lignes : {0} est le dernier avant cet arrêt.",
+  "msg.debug.stepBackToMethodStart": "Pas en arrière avance par les appels de votre code, pas par lignes : {0} n'en a fait aucun avant cet arrêt, c'est donc ici qu'il a commencé.",
   "msg.debug.stepIntoSpecific.placeholder": "Pas à pas détaillé dans quel appel ?",
   "msg.debug.theBuildFailedSoDebuggingDid": "La génération a échoué, le débogage n'a donc pas démarré.",
   "msg.debug.theProgramExitedWithCode": "Le programme s'est arrêté avec le code {0}.",

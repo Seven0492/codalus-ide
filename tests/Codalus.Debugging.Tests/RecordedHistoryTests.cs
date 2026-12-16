@@ -35,7 +35,7 @@ public sealed class RecordedHistoryTests(RecorderTests.Fixture fixture) : IClass
             s_json.NetFxDebugArguments,
             Ct);
         await adapter.Initialized.WaitAsync(TimeSpan.FromSeconds(60), Ct);
-        await adapter.SetBreakpointsAsync(Program, [new SourceBreakpoint(DebuggeeFixture.Line(Program, "history"))], Ct);
+        await adapter.SetBreakpointsAsync(Program, [new SourceBreakpoint(DebuggeeFixture.Line(Program, "quiet")), new SourceBreakpoint(DebuggeeFixture.Line(Program, "history"))], Ct);
         await adapter.ConfigurationDoneAsync(Ct);
         var stop = await events.StoppedAsync();
         Assert.True(adapter.Capabilities.SupportsStepBack);
@@ -44,12 +44,26 @@ public sealed class RecordedHistoryTests(RecorderTests.Fixture fixture) : IClass
         var thread = stop.ThreadId!.Value;
         await events.OutputContainsAsync("Recording the calls of RecorderDebuggee");
 
+        // A stop that follows no call of the program's own: Step Back goes to the method's start, past the line before
+        // the stop, and the position says so.
+        var (top, _, _, note) = await StepWithNoteAsync(adapter, events, thread, HistoryStep.Back, recorded: true);
+        Assert.Equal("Calls.Quiet", top.Name);
+        Assert.Equal(Lines("public static int Quiet()").First(l => l.Text.Trim() == "{").Number, top.Line);
+        Assert.Equal(new StepBackNote("Calls.Quiet", MethodStart: true), note);
+        await StepAsync(adapter, events, thread, HistoryStep.Live, recorded: false);
+        await adapter.ContinueAsync(thread, Ct);
+        Assert.Equal(thread, (await events.StoppedAsync()).ThreadId);
+
         // The newest call: Catches returned, at its last line, with its value; Main below it, at its call of Catches.
-        var (top, frames, locals) = await StepAsync(adapter, events, thread, HistoryStep.Back, recorded: true);
+        // The position names it as the last call before the stop; the moves after the first have no note.
+        (top, var frames, var locals, note) = await StepWithNoteAsync(adapter, events, thread, HistoryStep.Back, recorded: true);
+        Assert.Equal(new StepBackNote("Calls.Catches", MethodStart: false), note);
         Assert.Equal("Calls.Catches", top.Name);
         Assert.Equal(Lines("public static string Catches()").Last(l => l.Text.Trim() == "}").Number, top.Line);
         Assert.Equal("\"code 7\"", locals["Catches returned"].Value);
         Assert.Equal(Lines("Calls.Catches();").First().Number, frames[1].Line);
+
+        Assert.Null((await StepWithNoteAsync(adapter, events, thread, HistoryStep.Back, recorded: true)).Note);
 
         // Back through the exception: the frame that threw, with the exception.
         while (top.Name != "Calls.Throws" || !locals.ContainsKey("$exception"))
@@ -168,15 +182,22 @@ public sealed class RecordedHistoryTests(RecorderTests.Fixture fixture) : IClass
     /// <summary>A move in the history: the position event, the stop, and the top frame, the frames and the top frame's values.</summary>
     private static async Task<(StackFrame Top, StackFrame[] Frames, Dictionary<string, Variable> Locals)> StepAsync(DebugAdapter adapter, EventLog events, int thread, HistoryStep move, bool recorded)
     {
+        var (top, frames, locals, _) = await StepWithNoteAsync(adapter, events, thread, move, recorded);
+        return (top, frames, locals);
+    }
+
+    /// <summary>A move in the history, as <see cref="StepAsync"/>, with the position's note on where Step Back went.</summary>
+    private static async Task<(StackFrame Top, StackFrame[] Frames, Dictionary<string, Variable> Locals, StepBackNote? Note)> StepWithNoteAsync(DebugAdapter adapter, EventLog events, int thread, HistoryStep move, bool recorded)
+    {
         await adapter.HistoryStepAsync(thread, move, Ct);
-        var position = await events.NextAsync(DapEvents.RecordedPosition);
-        Assert.Equal(recorded, DebugAdapter.Read(position.Body, s_json.RecordedPositionEvent)!.Recorded);
+        var position = DebugAdapter.Read((await events.NextAsync(DapEvents.RecordedPosition)).Body, s_json.RecordedPositionEvent)!;
+        Assert.Equal(recorded, position.Recorded);
         var stop = await events.StoppedAsync();
         Assert.Equal(thread, stop.ThreadId);
         var frames = (await adapter.StackTraceAsync(thread, 20, Ct)).StackFrames;
         var scopes = await adapter.ScopesAsync(frames[0].Id, Ct);
         var locals = (await adapter.VariablesAsync(scopes[0].VariablesReference, Ct)).ToDictionary(v => v.Name);
-        return (frames[0], frames, locals);
+        return (frames[0], frames, locals, position.Note);
     }
 
     /// <summary>The program's lines from the one containing <paramref name="start"/> on, with their numbers.</summary>

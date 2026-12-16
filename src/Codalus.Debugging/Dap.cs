@@ -686,7 +686,17 @@ public sealed record StoppedEvent(
 /// (<see cref="Recorded"/>), which of how many (<see cref="Position"/>, 1 the oldest, of <see cref="Count"/>), and when
 /// it happened (<see cref="Time"/>, ISO 8601, when the recording can say).
 /// </summary>
-public sealed record RecordedPositionEvent(int ThreadId, bool Recorded, int Position = 0, int Count = 0, string? Time = null);
+/// <param name="Note">Set on the first Step Back from a live stop: what the move went back to, past the stop's lines.</param>
+public sealed record RecordedPositionEvent(int ThreadId, bool Recorded, int Position = 0, int Count = 0, string? Time = null, StepBackNote? Note = null);
+
+/// <summary>
+/// The first Step Back from a live stop goes by the calls of your code, not by lines, so it can leave the stopped line
+/// for another method or the stopped method's start: what it went to, for the client to say so.
+/// </summary>
+/// <param name="Method">The method shown: the stopped method when <paramref name="MethodStart"/>, else the newest call's.</param>
+/// <param name="MethodStart">Whether the stopped method called none of the recorded code before the stop, so its start
+/// is shown, past the lines between.</param>
+public sealed record StepBackNote(string Method, bool MethodStart);
 
 /// <summary>
 /// <c>codalus/timeline</c>'s arguments (M67b): a thread's recorded calls, around the method shown (its earlier calls

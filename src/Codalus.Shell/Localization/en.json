@@ -3734,6 +3734,8 @@
   "msg.debug.statusPaused": "$(debug) Paused",
   "msg.debug.statusRecorded": "$(history) Recorded call {0} of {1}",
   "msg.debug.statusStarting": "$(debug) Starting…",
+  "msg.debug.stepBackToLastCall": "Step Back goes by your code's calls, not lines: {0} is the last one before this stop.",
+  "msg.debug.stepBackToMethodStart": "Step Back goes by your code's calls, not lines: {0} called none of them before this stop, so this is where it began.",
   "msg.debug.stepIntoSpecific.placeholder": "Step into which call?",
   "msg.debug.theBuildFailedSoDebuggingDid": "The build failed, so debugging did not start.",
   "msg.debug.theProgramExitedWithCode": "The program exited with code {0}.",
