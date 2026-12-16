@@ -43,6 +43,7 @@
     <HelperProcess Include="..\Codalus.Debugging.Host\Codalus.Debugging.Host.csproj" Folder="debughost" />
     <HelperProcess Include="..\Codalus.TextTemplating.Host\Codalus.TextTemplating.Host.csproj" Folder="t4host" />
     <HelperProcess Include="..\Codalus.Diagnostics.Host\Codalus.Diagnostics.Host.csproj" Folder="diaghost" />
+    <HelperProcess Include="..\Codalus.Previewer.Maui\Codalus.Previewer.Maui.csproj" Folder="mauipreviewer" />
     <ProjectReference Include="@(HelperProcess)" ReferenceOutputAssembly="false" Private="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot" />
     <!-- The remote development server (M21, ADR 0050): remote/server/ (framework-dependent, any OS) and remote/<rid>/ (self-contained). -->
     <RemoteServer Include="..\Codalus.Remote.Server\Codalus.Remote.Server.csproj" />
@@ -129,6 +130,7 @@
                                   Codalus.Debugging.StartupHook.dll for programs debugged in the terminal, and
                                   Codalus.Previewer.Agent.dll for Avalonia's designer host (the XAML previewer)
       wpfpreviewer/               codalus-wpfpreviewer, the WPF previewer's designer host and the WPF live agent (Windows only)
+      mauipreviewer/              codalus-mauipreviewer, the .NET MAUI previewer's designer host: MAUI drawn by Avalonia (likewise)
       winformsdesigner/           codalus-winformsdesigner, the Windows Forms designer's host (Windows only)
       diaghost/                   codalus-diaghost, EventPipe sessions and trace processing for the profiler (likewise)
       plugins/<plugin id>/        built-in plugins

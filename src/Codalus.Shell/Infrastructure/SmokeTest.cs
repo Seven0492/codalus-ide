@@ -1332,6 +1332,7 @@ internal sealed partial class SmokeTest(Window window, ShellHost shell, string s
         // M19a: Avalonia XAML (ADR 0047 and 0048): the C# host's XAML service and the previewer.
         await StepAsync("xaml.preview", "M19", "An .axaml file completes from the C# host; the XAML Previewer builds the Avalonia app, renders the file, follows an edit and selects in the XAML what is clicked", XamlPreviewStepAsync).ConfigureAwait(true);
         await StepAsync("maui.devices", "M20a", "The .NET MAUI app is a mobile project with a device picker, its .xaml completes binding paths from the C# host, the Devices window lists the Android toolchain, the Android tools open, and Publish opens its Archive Manager", MauiStepAsync).ConfigureAwait(true);
+        await StepAsync("maui.preview", "M72a", "The MAUI XAML Previewer builds the library of pages and draws its page at a phone's size with the app's styles, follows an edit, and a click selects the button's tag", MauiPreviewStepAsync, "maui.devices").ConfigureAwait(true);
 
         // M40a: WinForms and WPF (ADR 0071, D31: Windows only).
         const string desktopTitle = "The WPF app opens, its XAML completes binding paths from d:DataContext, and it builds and runs";
@@ -2896,6 +2897,47 @@ internal sealed partial class SmokeTest(Window window, ShellHost shell, string s
 
         await SoftWaitAsync(() => shell.Solutions.RestoreState is "succeeded" or "failed", 300).ConfigureAwait(true);
         DismissRestoreFailureWithoutMauiWorkloads();
+    }
+
+    /// <summary>
+    /// M72a (ADR 0134): the shipped MAUI previewer (<c>mauipreviewer/</c>, published for this platform) on the MAUI
+    /// solution <see cref="MauiStepAsync"/> opened: MauiViews is built, its page drawn at a phone's size with TodoApp's
+    /// styles, an edit is drawn, and a click on the button selects its tag.
+    /// </summary>
+    private async Task MauiPreviewStepAsync()
+    {
+        var path = Path.Combine(Work, "Maui", "MauiViews", "Views", "TodoPage.xaml");
+        var editor = await OpenAsync(path).ConfigureAwait(true);
+        var original = editor.Model.Text.Text;
+        var started = Stopwatch.StartNew();
+        var preview = shell.XamlPreview;
+        var shown = preview.FrameCount;
+        shell.ShowXamlPreview();
+        await WaitAsync(() => (preview.FrameCount > shown && preview.Frame is not null) || preview.HasError, "the MAUI previewer builds the library and shows its first frame: " + preview.Status, 600).ConfigureAwait(true);
+        Check(preview.FrameCount > shown && preview.Frame is not null, "the preview rendered: " + preview.Error + "\n" + Tail(shell.PreviewerLog.GetText(), 2000));
+        Check(shell.PreviewedTarget?.Dialect == Workbench.Previewer.PreviewDialect.Maui, "the MAUI previewer draws it");
+        Check(preview.Frame is { } frame && frame.Width / frame.Scale == 390 && frame.Height / frame.Scale == 844, $"the page renders at a phone's size: {preview.Frame?.Width}×{preview.Frame?.Height}");
+        Check(preview.SupportsThemes, "MAUI's app themes: the picker shows");
+        Console.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  first frame (build included) in {started.Elapsed.TotalSeconds:0.0} s"));
+
+        var before = preview.Frame!;
+        var add = editor.Model.Text.Text.IndexOf("Text=\"Add\"", StringComparison.Ordinal);
+        Check(add >= 0, "the button's text is in the XAML");
+        editor.Model.Text.Replace(add, "Text=\"Add\"".Length, "Text=\"Add a to-do\"");
+        await WaitAsync(() => preview.Frame is { } now && now != before && !now.Data.AsSpan().SequenceEqual(before.Data), "the edit shows in the preview", 60).ConfigureAwait(true);
+
+        var session = shell.Previewer.Session;
+        Check(session is not null, "the MAUI previewer runs");
+        Workbench.Previewer.PreviewPathStep[] button = [new("TodoPage", 0), new("Grid", 0), new("Grid", 0), new("Button", 0)];
+        var bounds = await session!.BoundsAsync(button, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        Check(bounds is { Width: > 0 }, "the MAUI previewer finds the button");
+        await shell.SelectFromPreviewAsync(bounds!.Value.X + bounds.Value.Width / 2, bounds.Value.Y + bounds.Value.Height / 2).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        Check(editor.Editor.SelectedText.StartsWith("<Button Grid.Column=\"1\"", StringComparison.Ordinal), "a click selects the button in the XAML: " + editor.Editor.SelectedText);
+        await RenderedAsync().ConfigureAwait(true);
+        Screenshot("maui-previewer.png");
+        shell.Layout.CloseToolWindow(ViewModels.XamlPreviewViewModel.ToolWindowId);
+        Restore(editor, original);
+        await shell.Previewer.InvalidateAsync().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
     }
 
     /// <summary>

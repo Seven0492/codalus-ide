@@ -19,6 +19,11 @@
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <!-- The shell's headless mode (codalus mcp with a folder, M60b) runs on Avalonia's headless platform, as the UI tests do. -->
     <PackageVersion Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+    <!-- The .NET MAUI previewer (M72a, ADR 0134): Avalonia's handlers for MAUI (MIT) and MAUI's controls (MIT) it draws. -->
+    <PackageVersion Include="Avalonia.Controls.Maui" Version="11.0.0-rc.3.26301.1434" />
+    <PackageVersion Include="Microsoft.Maui.Controls.Core" Version="11.0.20" />
+    <PackageVersion Include="Microsoft.Maui.Controls.Xaml" Version="11.0.20" />
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="$(AvaloniaVersion)" />
     <!-- Tests only: the previewer's hand-written codec is checked against Avalonia's own transport (M19a). -->
     <PackageVersion Include="Avalonia.Remote.Protocol" Version="$(AvaloniaVersion)" />

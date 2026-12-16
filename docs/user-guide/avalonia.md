@@ -30,7 +30,7 @@ Put the caret in XAML and press `Ctrl+.` (or click the lightbulb):
 
 ## The XAML Previewer
 
-View → Other Windows → XAML Previewer, or `Shift+F7` in an `.axaml` editor, shows the file as it renders (it previews WPF's `.xaml` files too, on Windows: see [WPF](windows-desktop.md#the-wpf-xaml-previewer)):
+View → Other Windows → XAML Previewer, or `Shift+F7` in an `.axaml` editor, shows the file as it renders (it previews WPF's `.xaml` files too, on Windows: see [WPF](windows-desktop.md#the-wpf-xaml-previewer), and .NET MAUI's on every OS: see [MAUI](maui.md#the-maui-xaml-previewer)):
 - It runs your app's own Avalonia, with design-time data (`d:DataContext`, `Design.DataContext`, `Design.PreviewWith`). It updates 150 ms after you stop typing.
 - **Zoom**, **render scale** (100–200 %) and **theme** (Default, Light, Dark) are on its toolbar.
 - **Click** an element in the preview to select its tag in the XAML. The caret's element is outlined in the preview.
