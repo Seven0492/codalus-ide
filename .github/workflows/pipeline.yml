@@ -314,6 +314,7 @@ jobs:
           display: true
           downloads: true
           browser: true
+          containers: true
       # The projects shard builds only its projects (eng/ci-test.sh).
       - if: matrix.shard != 'projects'
         run: dotnet restore Codalus.slnx

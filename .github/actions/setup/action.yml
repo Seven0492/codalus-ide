@@ -49,6 +49,12 @@ inputs:
       and the smoke test don't wait on nodejs.org and github.com: a stalled download of Node.js failed the macOS smoke
       test (run 40632085595). On a miss eng/get-downloads.sh fetches them; the job saves the folder with the outputs below
     default: "false"
+  containers:
+    description: >-
+      On Linux, Docker pulls Docker Hub's images through Google's mirror of it (mirror.gcr.io), and from Docker Hub
+      itself only for an image the mirror doesn't have: Docker Hub answered every pull of the container tests' images
+      with "429 Too Many Requests" (Linux others, run 49897834288). Elsewhere nothing
+    default: "false"
 outputs:
   nuget-cache-key:
     description: The NuGet cache's key, for the job that saves it
@@ -125,6 +131,24 @@ runs:
       with:
         path: .work/netcoredbg
         key: netcoredbg-${{ runner.os }}-${{ runner.arch }}-${{ steps.netcoredbg-key.outputs.hash }}
+    - name: Docker Hub's images through mirror.gcr.io (Linux)
+      # The container tests (tests/Shared/ContainerDatabase.cs) pull their databases' images from Docker Hub. Its token
+      # service answered every pull of a run's twelve with "429 Too Many Requests" (Linux others, run 49897834288),
+      # Docker Hub's limit for anonymous pulls from the runner's address, so they failed before any of their code ran.
+      # Google's mirror serves the same images without that limit; Docker goes to Docker Hub for one it doesn't have.
+      if: inputs.containers == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: |
+        if ! systemctl is-active --quiet docker; then
+          echo "Docker isn't running: nothing to set."
+          exit 0
+        fi
+        config=/etc/docker/daemon.json
+        current="$(sudo cat "$config" 2>/dev/null || true)"
+        echo "${current:-"{}"}" | jq '.["registry-mirrors"] = ["https://mirror.gcr.io"]' | sudo tee "$config.new" > /dev/null
+        sudo mv "$config.new" "$config"
+        sudo systemctl restart docker
+        docker info --format 'Registry mirrors: {{json .RegistryConfig.Mirrors}}'
     - name: Debugger (netcoredbg, pinned and checksummed)
       if: inputs.netcoredbg == 'true' && !(runner.os == 'Windows' && runner.arch == 'ARM64')
       shell: bash
