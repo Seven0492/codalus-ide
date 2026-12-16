@@ -281,6 +281,28 @@ public class EditingDepthTests
         var manager = f.Shell.OpenSnippetsManager();
         await manager.LoadAsync();
         var exception = Assert.Single(manager.Snippets, s => s.Name == "exception");
+
+        // What the setting and the registry went through, for the failure's message: whether they disagreed only while
+        // the writes were still coming in, or for good.
+        var settings = f.Shell.Workbench.Settings;
+        var registry = f.Shell.Workbench.Snippets;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var history = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var lastChange = 0L;
+        var togglesEnded = long.MaxValue;
+        settings.Changed += (_, e) =>
+        {
+            if (e.Affects(ShellHost.DisabledSnippetsSetting))
+            {
+                Interlocked.Exchange(ref lastChange, clock.ElapsedMilliseconds);
+                history.Enqueue($"{clock.ElapsedMilliseconds} ms setting [{string.Join(", ", settings.GetStrings(ShellHost.DisabledSnippetsSetting))}]");
+            }
+        };
+        registry.Changed += (_, _) => history.Enqueue($"{clock.ElapsedMilliseconds} ms registry [{string.Join(", ", registry.Disabled)}]");
+        string State() =>
+            $"after {clock.ElapsedMilliseconds} ms: turned off [{string.Join(", ", registry.Disabled)}]; editor.snippets.disabled " +
+            $"[{string.Join(", ", settings.GetStrings(ShellHost.DisabledSnippetsSetting))}]; the row's check box {exception.IsEnabled}; " +
+            $"the toggles ended at {togglesEnded} ms; since then: {string.Join("; ", history.Where(h => long.Parse(h[..h.IndexOf(' ', StringComparison.Ordinal)], System.Globalization.CultureInfo.InvariantCulture) >= togglesEnded).TakeLast(12))}";
         for (var i = 0; i < 40; i++)
         {
             exception.IsEnabled = false;
@@ -289,12 +311,19 @@ public class EditingDepthTests
             await Task.Delay(i % 3);
         }
 
-        await ShellFixture.PumpUntil(() => f.Shell.Workbench.Settings.GetStrings(ShellHost.DisabledSnippetsSetting).Count == 0);
-        await Task.Delay(500);
-        ShellFixture.Pump();
-        Assert.Empty(f.Shell.Workbench.Settings.GetStrings(ShellHost.DisabledSnippetsSetting));
-        Assert.Empty(f.Shell.Workbench.Snippets.Disabled);
-        Assert.Contains(f.Shell.Workbench.Snippets.For("csharp"), s => s.Name == "exception");
+        togglesEnded = clock.ElapsedMilliseconds;
+
+        // The toggles' writes and reloads may go on after the loop, and the registry follows each of the setting's changes
+        // a moment after it. Checked at a fixed 0.5 s, a run read the setting with the snippet on and the registry with it
+        // still off (Linux shell-2, PR #765's run 49902254661, during a build in the same job); whether only for that
+        // moment isn't known (docs/ci-flakes.md). What counts is that they agree once the changes stop: the snippet on in
+        // both, with no change of the setting for 0.5 s; a failure says what each went through since the toggles.
+        await ShellFixture.PumpUntil(
+            () => settings.GetStrings(ShellHost.DisabledSnippetsSetting).Count == 0 && registry.Disabled.Count == 0
+                && clock.ElapsedMilliseconds - Interlocked.Read(ref lastChange) >= 500,
+            seconds: 15,
+            describe: State);
+        Assert.Contains(registry.For("csharp"), s => s.Name == "exception");
     }
 
     [Theory]

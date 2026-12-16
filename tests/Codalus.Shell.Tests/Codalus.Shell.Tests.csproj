@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\src\Plugins\Codalus.Plugins.DotNetTest\Codalus.Plugins.DotNetTest.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Codalus.LspConformance.Server\Codalus.LspConformance.Server.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Codalus.AcpAgent.Fake\Codalus.AcpAgent.Fake.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Codalus.MauiApp.Fake\Codalus.MauiApp.Fake.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\plugins\TodoBoard\TodoBoard.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\plugins\HelloWorld\HelloWorld.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\samples\plugins\WordCount\WordCount.csproj" ReferenceOutputAssembly="false" />

@@ -174,6 +174,15 @@ public sealed class PreviewService : IAsyncDisposable
         return candidates.FirstOrDefault(File.Exists);
     }
 
+    /// <summary>The live agent in MAUI apps' file (M72b, ADR 0135), in <c>liveagent/</c> beside the MAUI previewer.</summary>
+    public const string MauiLiveAgentFileName = "Codalus.Maui.LiveAgent.dll";
+
+    /// <summary>The live agent in MAUI apps (M72b): <c>liveagent/</c> beside the MAUI previewer (<see cref="ResolveMauiPreviewer"/>).</summary>
+    public static string? ResolveMauiLiveAgent() =>
+        ResolveMauiPreviewer() is { } previewer && Path.Combine(Path.GetDirectoryName(previewer)!, "liveagent", MauiLiveAgentFileName) is var agent && File.Exists(agent)
+            ? agent
+            : null;
+
     /// <summary>
     /// The previewer a XAML file gets: an <c>.axaml</c> file, or a file of a project that references Avalonia, is
     /// Avalonia's; another <c>.xaml</c> file of a WPF project (<c>UseWPF</c>) is WPF's, as for the C# host's dialect

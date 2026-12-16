@@ -117,6 +117,7 @@ The UI shell (`codalus`, Native AOT) is kept light and responsive. Heavy service
 | `src/Codalus.Diagnostics.*` | The diagnostics host (`codalus-diaghost`) for profiling, and the benchmark events. |
 | `src/Codalus.Remote.*` | The remote server (`codalus-server`) and its protocol. |
 | `src/Codalus.Previewer.Agent` | The Avalonia previewer's and Live Visual Tree's agent. |
+| `src/Codalus.Maui.LiveAgent` | The agent a MAUI app running on this machine loads (a .NET startup hook) for the Live Visual Tree and XAML Hot Reload. |
 | `src/Codalus.Previewer.Maui` | The .NET MAUI previewer's designer host (`codalus-mauipreviewer`): MAUI drawn by Avalonia's MAUI backend, on every OS. |
 | `src/Codalus.Previewer.Wpf`, `src/Codalus.WinForms.Designer` | Windows only: the WPF previewer's designer host and agent (`codalus-wpfpreviewer`), and the Windows Forms designer host (`codalus-winformsdesigner`). |
 | `src/ThirdParty` | Vendored sources: Mono's soft debugger client (`Mono.Debugger.Soft`) for the Mono debugger adapter. |

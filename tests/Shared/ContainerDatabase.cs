@@ -6,8 +6,8 @@ namespace Codalus.Tests;
 
 /// <summary>
 /// A database server in a throwaway container (docker, or podman's docker command), removed afterwards. Without a
-/// container runtime, or when the image can't run here (SQL Server needs 2 GB of memory), the test is skipped with the
-/// reason; in CI it fails instead.
+/// container runtime that runs Linux containers, or when the image can't run here (SQL Server needs 2 GB of memory),
+/// the test is skipped with the reason; on CI's Linux runner it fails instead.
 /// </summary>
 internal sealed class ContainerDatabase : IAsyncDisposable
 {
@@ -23,9 +23,18 @@ internal sealed class ContainerDatabase : IAsyncDisposable
 
     public static async Task<ContainerDatabase> StartAsync(string image, int containerPort, string[] environment, string[]? command = null)
     {
-        if (Run("version", "--format", "{{.Server.Version}}") is not (0, _))
+        var (versionCode, serverOs) = Run("version", "--format", "{{.Server.Os}}");
+        if (versionCode != 0)
         {
             Skip("No container runtime (docker or podman) is available");
+        }
+
+        // The images are Linux ones. A Docker that runs Windows containers (GitHub's Windows runners, when their
+        // daemon is up) pulled mongo:8.0's Windows image for 6.5 minutes and then couldn't publish its port, which
+        // pushed the shard past its step limit (Windows shell-1, run 49857908234): so it's no runtime for these tests.
+        if (serverOs.Trim().Split('\n')[^1].Trim() is { Length: > 0 } os && !os.Equals("linux", StringComparison.OrdinalIgnoreCase))
+        {
+            Skip($"The container runtime runs {os} containers, not Linux ones");
         }
 
         if (await PullAsync(image) is { } pullError)

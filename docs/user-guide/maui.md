@@ -215,6 +215,16 @@ View → Other Windows → XAML Previewer, or `Shift+F7` in a MAUI `.xaml` edito
 
 The previewer runs your library's code, so it works only in folders you trust.
 
+## The Live Visual Tree and XAML Hot Reload
+
+A MAUI app that runs as a program on this machine gets the same live tools as [Avalonia apps](avalonia.md#the-live-visual-tree-and-live-property-explorer): the Windows target (**Windows Machine**, unpackaged) run or debugged on Windows, and a MAUI app on Avalonia's MAUI backend on any OS. Run or debug it (`Ctrl+F5` or `F5`) and open Debug → Windows → **Live Visual Tree** and **Live Property Explorer**:
+- **Live Visual Tree** shows the app's windows, their pages and the elements your XAML declares (MAUI's logical tree: a shell's items, a layout's children, a list's items); **Show Visual Tree** adds the parts of control templates and the items a list's template made, in gray. Selecting an element highlights it in the app with MAUI's own adorner. **Select Element in the App** makes your next tap select the element under it, without pressing it. **Go to XAML** opens the `.xaml` file of the page or view the element is in (its `x:Class`) with the element's tag selected; an item a template made goes to the list that has it.
+- **Live Property Explorer** lists the element's bindable properties and the attached ones set on it (`Grid.Row`), with their values and where they come from (**Local**, **Binding**, **Style**, **Visual state**, **Dynamic resource**, **Trigger**, **Default**). Edit a value to set it in the running app; it's converted as XAML would (`Red`, `4,8`, `Center`).
+- **XAML Hot Reload:** saving a `.xaml` file loads it again into each page or view of its `x:Class` on screen, and into the pages under them in the navigation stack. It's MAUI's own runtime loader, as a Debug build inflates its XAML: the binding context and what XAML doesn't set stay, named fields point at the new elements, and event handlers are connected to the running class. XAML that doesn't load (an unknown property, a handler the running class doesn't have, malformed XML) leaves the page as it was and is an Error List error at its line, with **Restart** offered. **XAML Hot Reload** (Settings → Debugging, `debug.xamlHotReload`) turns it off.
+- **Failed bindings** are Error List warnings at the `{Binding}` that failed, as for Avalonia.
+
+Running or debugging the app loads a small agent into it (a .NET startup hook, `DOTNET_STARTUP_HOOKS`) that connects only to this IDE, on this machine; your app needs no package or code for it, and it needs .NET 10 or later. It turns on MAUI's binding diagnostics in the app. **Live Visual Tree for Avalonia, MAUI and WPF apps** (Settings → Debugging, `debug.liveVisualTree`) turns it off. While the app is paused in the debugger, the tree can't refresh. XAML breakpoints, Break When Value Changes, the style explanation and the [desktop-app tools for agents](ai.md) aren't there for MAUI apps yet.
+
 ## New MAUI projects
 
 With the MAUI workload installed, File → New Project lists **.NET MAUI App**, **.NET MAUI Blazor Hybrid App** and **.NET MAUI Class Library** (the **Mobile** project type filter shows them).
@@ -225,7 +235,7 @@ With the MAUI workload installed, File → New Project lists **.NET MAUI App**, 
 - On a [paired machine](#paired-machines): Hot Reload and Edit and Continue while debugging (Start with Hot Reload applies edits there), the Device Log, the Archive Manager and the Android and iOS tools; a remote Windows machine; and an emulator started there keeps running only while Codalus IDE is connected.
 - [Step Back](debugging.md#step-back) in Android, iOS and Mac Catalyst apps: only programs the debugger starts on this machine are recorded.
 - [Library code](debugging.md#library-code) without its source in Android and iOS apps (embedded sources, Source Link and decompiled modules are for programs on this machine).
-- XAML Hot Reload for MAUI apps. The XAML Previewer draws with Avalonia's MAUI backend, not each platform's own controls, and doesn't load an app project's own types (move pages and controls to a class library to preview them with your types).
+- The [Live Visual Tree and XAML Hot Reload](#the-live-visual-tree-and-xaml-hot-reload) in apps on Android, iOS and Mac Catalyst, on a paired machine, and in a packaged Windows app; and for MAUI apps, XAML breakpoints, Break When Value Changes and the style explanation. The XAML Previewer draws with Avalonia's MAUI backend, not each platform's own controls, and doesn't load an app project's own types (move pages and controls to a class library to preview them with your types).
 - Changing an emulator's device profile after it's created (create a new one), and the log of a physical iPhone or iPad.
 - Running the Windows target from Linux and macOS (through a Windows machine), and breakpoints in a packaged Windows app's start-up code.
 - Uploading to the stores from the IDE, notarizing a Developer ID app, signing an app's extensions with their own profiles, and timestamping a Windows signature.

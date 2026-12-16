@@ -21,6 +21,7 @@
     <Project Path="src/Codalus.Debugging.Host/Codalus.Debugging.Host.csproj" />
     <Project Path="src/Codalus.Debugging.StartupHook/Codalus.Debugging.StartupHook.csproj" />
     <Project Path="src/Codalus.Previewer.Agent/Codalus.Previewer.Agent.csproj" />
+    <Project Path="src/Codalus.Maui.LiveAgent/Codalus.Maui.LiveAgent.csproj" />
     <Project Path="src/Codalus.Previewer.Maui/Codalus.Previewer.Maui.csproj" />
     <Project Path="src/Codalus.Previewer.Wpf/Codalus.Previewer.Wpf.csproj" />
     <Project Path="src/Codalus.WinForms.Designer/Codalus.WinForms.Designer.csproj" />
@@ -78,6 +79,7 @@
     <Project Path="tests/Codalus.LspConformance.Server/Codalus.LspConformance.Server.csproj" />
     <Project Path="tests/Codalus.NuGetCredentialProvider.Fake/Codalus.NuGetCredentialProvider.Fake.csproj" />
     <Project Path="tests/Codalus.Plugins.Tests/Codalus.Plugins.Tests.csproj" />
+    <Project Path="tests/Codalus.MauiApp.Fake/Codalus.MauiApp.Fake.csproj" />
     <Project Path="tests/Codalus.PreviewerHost.Fake/Codalus.PreviewerHost.Fake.csproj" />
     <Project Path="tests/Codalus.Projects.Tests/Codalus.Projects.Tests.csproj" />
     <Project Path="tests/Codalus.Plugins.Testing.Tests/Codalus.Plugins.Testing.Tests.csproj" />

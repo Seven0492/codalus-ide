@@ -9,8 +9,9 @@ using Codalus.Workbench.Localization;
 namespace Codalus.Shell;
 
 /// <summary>
-/// The Live Visual Tree and Live Property Explorer (M19b, ADR 0052; WPF in M40b, ADR 0072): an Avalonia or WPF app run
-/// or debugged from here gets its live agent (a startup hook: Avalonia's, or the WPF previewer's on Windows) and a
+/// The Live Visual Tree and Live Property Explorer (M19b, ADR 0052; WPF in M40b, ADR 0072; MAUI in M72b, ADR 0135): an
+/// Avalonia, WPF or MAUI app run or debugged from here gets its live agent (a startup hook: Avalonia's, the WPF
+/// previewer's on Windows, or MAUI's) and a
 /// <see cref="LiveSession"/> it connects to; the two tool windows show its elements and their properties, highlight the
 /// selection in the app, pick an element by clicking it, set values and go to the XAML.
 /// </summary>
@@ -45,12 +46,23 @@ public sealed partial class ShellHost
         Solutions.Projects.TryGetValue(projectPath, out var project)
         && project.References.Any(r => r.Kind == ReferenceKinds.Package && r.Name.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Whether a project is a .NET MAUI app (<c>UseMaui</c>, or MAUI's controls as a package).</summary>
+    private bool IsMauiApp(string projectPath) =>
+        Solutions.Projects.TryGetValue(projectPath, out var project) && PreviewService.IsMaui(project);
+
     /// <summary>
-    /// The live agent for a project's app: Avalonia's for an Avalonia app; for a WPF app on Windows (D31) the WPF
-    /// previewer's, when its .NET is one the agent loads into; else none.
+    /// The live agent for a project's app: MAUI's for a MAUI app (M72b); Avalonia's for an Avalonia app; for a WPF app
+    /// on Windows (D31) the WPF previewer's, when its .NET is one the agent loads into; else none.
     /// </summary>
     internal string? LiveAgentFor(string projectPath)
     {
+        if (IsMauiApp(projectPath))
+        {
+            // MAUI's agent (M72b, ADR 0135), on any platform MAUI runs the app with here (a MAUI app on Avalonia's
+            // backend included: its elements are the XAML's, Avalonia's controls are their drawing).
+            return PreviewService.ResolveMauiLiveAgent();
+        }
+
         if (IsAvaloniaApp(projectPath))
         {
             return PreviewService.ResolveAgent();
@@ -103,7 +115,7 @@ public sealed partial class ShellHost
             environment[name] = value;
         }
 
-        if (!IsAvaloniaApp(info.Path))
+        if (Solutions.Projects.TryGetValue(info.Path, out var wpf) && wpf.UsesWpf && !IsMauiApp(info.Path) && !IsAvaloniaApp(info.Path))
         {
             // WPF (M64b): its XAML's file and lines at run time (a Debug build's BAML has them), and the visual tree's
             // notifications, which XAML breakpoints on elements stop at; WPF reads both before its first XAML.
