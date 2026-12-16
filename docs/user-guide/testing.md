@@ -77,6 +77,17 @@ is used instead.) Test projects themselves and the test frameworks are not measu
 - Each coverage run replaces the previous results. Settings → Testing → `coverage.include` and `coverage.exclude` take
   Coverlet filters such as `[MyApp.*]*` or `[*]MyApp.Generated.*`.
 
+## Continuous testing
+
+Turn on **Test → Toggle Continuous Testing**, or the toggle on the Test Explorer's toolbar, and saving a file runs the tests its edits reach, in the background:
+
+- **Which tests.** The C# language service follows the edited members through the solution's call graph: every method that calls them, directly or through other calls, overrides and interface implementations, up to the test methods (xUnit, NUnit and MSTest). An edit inside one test runs that test; an edit of a library method runs every test that reaches it, in every test project. Editing a type's header, attributes or base list counts as editing all of its members.
+- **Edits it can't follow.** A project file, a resource, a JSON file, or the usings and namespace of a C# file run the tests of the test projects that depend on the edited project (Settings → Testing → **Continuous Testing: Edits It Can't Follow** runs every test or nothing instead).
+- **When.** A run builds what it tests first, as any run does. Saves close together run once, and a later save cancels the run under way and runs again with both saves' edits. Nothing runs in an untrusted folder, during a build, during a test run of yours or while debugging: the save waits for it to end. Starting a run yourself stops a continuous one.
+- **Results** show where every run's do: in the Test Explorer, the editor's test glyphs and CodeLens. The status bar says what continuous testing is doing, then how its last run went; its tooltip says when it ran whole test projects and why. **Repeat Last Test Run** repeats your own last run, not a continuous one.
+
+Code reached only through reflection, dependency injection by convention, source generators or XAML bindings isn't in the call graph: a test that reaches an edit only that way doesn't run.
+
 ## Settings
 
 Settings → Testing:
@@ -93,6 +104,8 @@ Settings → Testing:
 | `testing.runAfterBuild` | After a build, run the tests of the projects it built. |
 | `testing.historyLength` | How many earlier results to keep per test. |
 | `testing.showExplorerOnRun` | Open the Test Explorer when a run starts. |
+| `testing.continuous` | [Continuous testing](#continuous-testing): saving a C# file runs the tests its edits reach (default: off). |
+| `testing.continuousUnboundedEdits` | What continuous testing runs for an edit the call graph can't follow: the tests of the test projects that depend on the edited project (`projectTests`, the default), `all` or `skip`. |
 
 ## Playlists
 
@@ -170,4 +183,5 @@ DiffTools.AddTool(
 - .NET Framework test projects run and debug on Windows only ([.NET Framework](net-framework.md#tests)), without code coverage.
 - Tests that run in child processes they start themselves can't be debugged.
 - Debugging a test has no [Step Back](debugging.md#step-back): the debugger attaches to the test host, and only programs it starts are recorded.
-- Tests in other environments run but can't be debugged or covered there yet. There's no Live Unit Testing yet: rerunning the tests an edit reaches when you save is planned ([roadmap](../roadmap.md#m74--continuous-testing-and-failed-test-pictures)).
+- Tests in other environments run but can't be debugged or covered there yet.
+- [Continuous testing](#continuous-testing) runs on save, not as you type; it finds tests through C# code only (an F# or Visual Basic edit runs its dependents' tests), doesn't run tests in other environments, and doesn't mark the tests an edit made stale before they run again.

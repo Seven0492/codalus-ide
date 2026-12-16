@@ -84,6 +84,9 @@ public static class Methods
     /// <summary>ASP.NET Core endpoints in the solution: minimal API routes and controller actions (M15a).</summary>
     public const string AspNetEndpoints = "codalus/aspnet/endpoints";
 
+    /// <summary>The tests an edit reaches through the call graph (M74a, continuous testing).</summary>
+    public const string ImpactedTests = "codalus/tests/impacted";
+
     /// <summary>EF Core DbContext types in the solution, with their provider and connection name (M27a).</summary>
     public const string EfContexts = "codalus/ef/contexts";
 

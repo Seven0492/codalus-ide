@@ -196,6 +196,21 @@ public sealed class TestExplorerViewModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>Continuous testing (M74a): the toolbar's toggle, which sets <c>testing.continuous</c>.</summary>
+    public bool IsContinuous
+    {
+        get => _shell.ContinuousTests.IsEnabled;
+        set
+        {
+            if (value != IsContinuous)
+            {
+                _ = _shell.ToggleContinuousTestingAsync();
+            }
+        }
+    }
+
+    internal void OnContinuousChanged() => OnPropertyChanged(nameof(IsContinuous));
+
     public ObservableCollection<TestRowViewModel> Rows
     {
         get => _rows;

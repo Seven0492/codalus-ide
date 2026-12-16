@@ -419,6 +419,21 @@ public sealed record AspNetEndpoint(string HttpMethod, string Route, string Hand
 
 public sealed record AspNetEndpointsResult(AspNetEndpoint[] Endpoints);
 
+/// <summary><c>codalus/tests/impacted</c> (M74a, ADR 0138): the saved documents' changed lines (0-based, inclusive).</summary>
+public sealed record ImpactedTestsParams(ImpactedTestsChange[] Changes);
+
+public sealed record ImpactedTestsChange(string Uri, Range[] Ranges);
+
+/// <summary>
+/// The test methods the changed members reach, directly or through callers, overrides and interface members; or
+/// <see cref="Unbounded"/> with why, when the analysis can't bound them (a change outside a type, a file that isn't C#,
+/// too much to search). <see cref="Searched"/>: how many symbols the search visited.
+/// </summary>
+public sealed record ImpactedTestsResult(ImpactedTest[] Tests, bool Unbounded, string? Reason, int Searched);
+
+/// <summary>A test method: its document and the range of its name, and <c>Namespace.Type.Method</c>.</summary>
+public sealed record ImpactedTest(string Uri, Range Range, string Name);
+
 /// <summary><c>codalus/ef/contexts</c> (M27a, ADR 0036): the DbContext types of every project, or of one.</summary>
 public sealed record EfContextsParams(string? Project = null);
 

@@ -614,6 +614,7 @@ public static class CommandIcons
         ["testing.runFailed"] = new("play", Test),
         ["testing.repeatLast"] = new("restart", Test),
         ["testing.cancel"] = new("stop", Stop),
+        ["testing.toggleContinuous"] = new("live", Test),
         ["workbench.view.testExplorer"] = new("beaker", Test),
         ["testing.refresh"] = new("refresh"),
         ["workbench.view.coverageResults"] = new("coverage", Test),
