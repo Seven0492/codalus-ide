@@ -110,7 +110,11 @@ public sealed class SchemaCompareContainerTests : IAsyncLifetime
 
         // Database to database: the source made from the same files, the target as it was.
         await _data.SaveAsync(new DataConnection("source", "source", DataEngines.SqlServer, master + ";Database=source"), null, Timeout());
-        await RunAsync("source", string.Join("\nGO\n", Directory.EnumerateFiles(project, "*.sql", SearchOption.AllDirectories).OrderBy(f => f.Contains("Sales.sql", StringComparison.Ordinal) ? 0 : f.Contains("Customers", StringComparison.Ordinal) ? 1 : 2).Select(File.ReadAllText)));
+        // The files in the order their objects need each other, named rather than enumerated: the directory's order put
+        // the view before its table (Linux CI, run 49765413724).
+        string[] files = ["Sales/Sales.sql", "Tables/Customers.sql", "Tables/Orders.sql", "Sales/Products.sql", "Tables/BigOrders.sql"];
+        Assert.Equal(files.Length, Directory.EnumerateFiles(project, "*.sql", SearchOption.AllDirectories).Count());
+        await RunAsync("source", string.Join("\nGO\n", files.Select(f => File.ReadAllText(Path.Combine(project, f)))));
         await RunAsync("master", "CREATE DATABASE again;");
         await _data.SaveAsync(new DataConnection("again", "again", DataEngines.SqlServer, master + ";Database=again"), null, Timeout());
         await RunAsync("again", Target + "\nGO\nCREATE SCHEMA Sales;");
