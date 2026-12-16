@@ -145,7 +145,7 @@ putting the hotfix's `CHANGELOG.md` section below the release's, in a pull reque
 ## nuget.org
 
 Every stable release packs the plugin SDK and pushes it to nuget.org: `Codalus.Plugins.Abstractions`,
-`Codalus.Plugins.Testing` and `Codalus.Templates` (`pipeline.yml`'s `nuget` job). Each package has a version of its
+`Codalus.Plugins.Testing` and `Codalus.Templates`, and `Codalus.Testing.Avalonia` (`pipeline.yml`'s `nuget` job). Each package has a version of its
 own, its project's `<Version>`, not the IDE's `VERSION`; a version already on nuget.org is skipped (`--skip-duplicate`).
 So a release ships a package only when its version changed:
 
@@ -154,6 +154,8 @@ So a release ships a package only when its version changed:
   version, and Testing's `Version`), and the template's `codalusVersion` default
   (`src/Codalus.Templates/content/CodalusPlugin/.template.config/template.json`) with them.
 - `Codalus.Templates`: bump it with any change to the template, including a new `codalusVersion` default.
+- `Codalus.Testing.Avalonia` (pictures of failed UI tests, M74b, for users' test projects): bump it with any change to
+  the package, and the version the Test Explorer offers (`ShellHost.PicturesPackageVersion`) with it.
 
 The job keeps no API key. nuget.org's [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
 trades the job's GitHub OIDC token (`id-token: write`) for a key valid for an hour, through `NuGet/login`. The

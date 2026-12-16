@@ -875,6 +875,7 @@ class Codalus.Plugins.TestAttachment
   Equals(Codalus.Plugins.TestAttachment? other) -> System.Boolean
   Equals(System.Object? obj) -> System.Boolean
   GetHashCode() -> System.Int32
+  Item { get; init; } : Codalus.Plugins.TestItem?
   ToString() -> System.String
   Uri { get; init; } : System.String
 class Codalus.Plugins.TestCandidate

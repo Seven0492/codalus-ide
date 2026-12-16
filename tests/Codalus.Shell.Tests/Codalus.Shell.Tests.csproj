@@ -16,6 +16,8 @@
     <!-- Built so the tests can launch them; not referenced as assemblies. -->
     <ProjectReference Include="..\..\src\Codalus.Plugins.Host\Codalus.Plugins.Host.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\Plugins\Codalus.Plugins.DotNetTest\Codalus.Plugins.DotNetTest.csproj" ReferenceOutputAssembly="false" />
+    <!-- Packed into samples/HeadlessTests' feed by TestPicturesShellTests (M74b). -->
+    <ProjectReference Include="..\..\src\Codalus.Testing.Avalonia\Codalus.Testing.Avalonia.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Codalus.LspConformance.Server\Codalus.LspConformance.Server.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Codalus.AcpAgent.Fake\Codalus.AcpAgent.Fake.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Codalus.MauiApp.Fake\Codalus.MauiApp.Fake.csproj" ReferenceOutputAssembly="false" />

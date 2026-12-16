@@ -806,7 +806,7 @@ Reports the progress and results of one run. Methods may be called from any thre
 | Member | Description |
 |---|---|
 | `string Name { get; }` | The run's name, shown in the results. |
-| `void AddAttachment(TestAttachment attachment)` | A file the run produced (a TRX file, a coverage report…). |
+| `void AddAttachment(TestAttachment attachment)` | A file the run produced (a TRX file, a coverage report…); with `TestAttachment.Item`, a file that test produced (a picture of a failed UI test's window), shown with its result. |
 | `void AddCoverage(CoverageReport coverage)` | Coverage collected by the run (ADR 0011). Several calls are merged. |
 | `void AppendOutput(string text, TestItem? item = null)` | Output of the run; with `item`, output of that test. |
 | `void Complete()` | The run is over; tests still enqueued or started are shown as not run. |
@@ -1396,6 +1396,7 @@ A file a run produced. `TestAttachment.Uri` is a `file:` URI.
 |---|---|
 | `TestAttachment(string Uri, string? DisplayName = null)` | A file a run produced. `TestAttachment.Uri` is a `file:` URI. |
 | `string? DisplayName { get; init; }` | What the Test Explorer calls it (default: the file's name). |
+| `TestItem? Item { get; init; }` | The test that produced it, when one did: the Test Explorer shows it with that test's result (pictures inline), whether it comes before or after the result. Null for a file of the whole run. Since 1.7.0. |
 | `string Uri { get; init; }` | The file, as a `file:` URI. |
 
 ### `TestCandidate`

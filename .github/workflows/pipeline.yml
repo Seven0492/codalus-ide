@@ -1274,7 +1274,8 @@ jobs:
           .\wingetcreate.exe update Codalus.Codalus --version $env:RELEASE --urls "$base-win-x64-setup.exe|x64" "$base-win-arm64-setup.exe|arm64" --submit
           exit $LASTEXITCODE
 
-  # The plugin SDK on nuget.org: Codalus.Plugins.Abstractions, Codalus.Plugins.Testing and Codalus.Templates. Each has a
+  # The plugin SDK on nuget.org: Codalus.Plugins.Abstractions, Codalus.Plugins.Testing and Codalus.Templates, and
+  # Codalus.Testing.Avalonia, the pictures of failed UI tests (M74b) for users' test projects. Each has a
   # version of its own, not the IDE's, and a version already on nuget.org is skipped, so a release pushes only the
   # packages whose version it changed. No API key is stored: nuget.org's trusted publishing trades the job's GitHub OIDC
   # token for a key valid for an hour, under a policy for this repository, pipeline.yml and the environment nuget
@@ -1294,7 +1295,7 @@ jobs:
       - name: Pack the plugin SDK
         shell: bash
         run: |
-          for project in Codalus.Plugins.Abstractions Codalus.Plugins.Testing Codalus.Templates; do
+          for project in Codalus.Plugins.Abstractions Codalus.Plugins.Testing Codalus.Templates Codalus.Testing.Avalonia; do
             dotnet pack "src/$project/$project.csproj" -c Release -o artifacts/nuget
           done
       - id: account
