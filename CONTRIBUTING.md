@@ -47,6 +47,18 @@ Code that breaks a rule on purpose says why where it does, with `[SuppressMessag
 
 **End a process tree with `ProcessTree.Kill`.** `Process.Kill(entireProcessTree: true)` (or any value that may be `true`) outside `ProcessTree`. On macOS .NET's own walk reads every process's task information and blocks for minutes while ReportCrash holds a crashed process's. Call `ProcessTree.Kill(process)` (`Codalus.Platform`). Holds in `tests/` too.
 
+### CDL0002
+
+**Never block the UI thread.** In code that runs on the UI thread (a view or a control, a view model, `ShellHost`, or a type nested in one): a task's `Result`, `Wait()`, `Task.WaitAll`/`WaitAny`, `GetAwaiter().GetResult()` and `Thread.Sleep`; and an `async void` method that isn't an event handler (`(object sender, …)`) or an override. Await instead, or run the work in `Task.Run`; a fire-and-forget call is `_ = DoAsync()`. Not reported: a function handed to `Task.Run`, `Task.Factory.StartNew`, the thread pool, a thread or `ContinueWith`, and the result of a task the method already awaited or checked (`IsCompleted`…). The rule doesn't follow calls: a helper elsewhere that waits isn't seen, and neither is an `async` lambda passed as an `Action`.
+
+### CDL0003
+
+**Workbench events reach views through `Ui.Post`.** A handler of a `Codalus.Workbench` event (raised on any thread) that touches an Avalonia object (one of Avalonia's own members on a control, a window or a visual) outside a function handed to `Ui.Post`, `Ui.RunAsync` or the dispatcher. The handler is the lambda subscribed with `+=` or a method of the same project; what it calls isn't followed, and a view model's properties that a binding reads aren't Avalonia's. Wrap the handler's body in `Ui.Post(() => …)`.
+
+### CDL0004
+
+**UI text is localized.** A string literal with a letter that reaches the screen from code: a control's `Text`, `Header`, `Content`, `Title`, `Watermark` or `PlaceholderText`, `ToolTip.SetTip`, `AutomationProperties.SetName`, a notification's message and buttons (`NotificationService.Info`, `Warning`, `Error`, `Show`), the status bar's `ShowMessage`; through `?:`, `??`, `+`, interpolation and `string.Format`. Take the text from `Localizer.Get` or `Localizer.Format` with its key and its English ([Translating](docs/translating.md)). A value that's the same in every language (SQL's `NULL`, a key name in a format) is a `[SuppressMessage]` with that reason. Views' XAML is `LocalizationCatalogTests`' scan.
+
 ### CDL0005
 
 **The shell stays Native-AOT clean.** In an assembly that is `IsAotCompatible` or `PublishAot`: `Type.GetType(string)`, member lookups by name (`GetMethod`, `GetProperty`, `GetField`, `GetMembers`, `InvokeMember`…), `Activator.CreateInstance` but its generic parameterless form, and `Assembly.Load*`. The trimmer can't keep what these name at run time. Use compiled bindings, a registry of types, source-generated JSON, or `[DynamicallyAccessedMembers]` where a type is known at compile time.

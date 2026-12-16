@@ -51,6 +51,7 @@ public sealed class App : Application
         AvaloniaXamlLoader.Load(this);
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0002", Justification = "The app is exiting: the lifetime's Exit waits, at most the shutdown's limit, for the shell to shut down behind the window.")]
     public override void OnFrameworkInitializationCompleted()
     {
         Dispatcher.UIThread.UnhandledException += OnUnhandledException;
