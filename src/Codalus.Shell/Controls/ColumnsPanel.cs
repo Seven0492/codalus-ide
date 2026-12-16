@@ -8,7 +8,7 @@ namespace Codalus.Shell.Controls;
 /// 1.4 through <see cref="TableHeader"/>): set <see cref="WidthsProperty"/> once on the list and each row's panel inherits
 /// it. The fill column, the one whose width is <see cref="double.NaN"/> (else the first), takes the width the others
 /// leave (down to <see cref="MinFirstWidth"/>); the others are the widths given, in pixels, so dragging a header's
-/// splitter resizes a column in every row at once. A child sits in <see cref="ColumnProperty"/> and spans
+/// splitter resizes a column in every row at once (<see cref="Resize"/>). A child sits in <see cref="ColumnProperty"/> and spans
 /// <see cref="ColumnSpanProperty"/> columns.
 /// </summary>
 public sealed class ColumnsPanel : Panel
@@ -64,6 +64,98 @@ public sealed class ColumnsPanel : Panel
 
         return 0;
     }
+
+    /// <summary>
+    /// The widths after the splitter at <paramref name="column"/>'s right edge moves <paramref name="delta"/> pixels,
+    /// the edge following the pointer and the columns after it moving with it. Left of the fill column, the column
+    /// widens or narrows and the fill column takes the difference. Right of it, the fill column can't (widening a column
+    /// there narrowed the fill column, so the columns before it slid left under a splitter that stayed put, and the
+    /// splitter, measuring from itself, ran away from the pointer): the row's end gives the width, the last column that
+    /// isn't <paramref name="fixedColumns"/> narrowing first, then the one before it, and takes back what a narrowed
+    /// column gives. The fill column's own splitter moves the next column's left edge, narrowing or widening it. None
+    /// goes under <paramref name="minWidth"/>, where the edge stops; a splitter with nothing to resize
+    /// (<see cref="CanResize"/>) leaves the widths as they are.
+    /// </summary>
+    public static double[] Resize(IReadOnlyList<double> widths, int column, double delta, Func<int, double> minWidth, IReadOnlyList<bool>? fixedColumns = null)
+    {
+        var result = widths.ToArray();
+        if (!CanResize(widths, column, fixedColumns))
+        {
+            return result;
+        }
+
+        var fill = FillColumn(widths);
+        if (column < fill)
+        {
+            result[column] = Math.Max(minWidth(column), result[column] + delta);
+            return result;
+        }
+
+        var after = Enumerable.Range(column + 1, result.Length - column - 1).Where(i => !double.IsNaN(result[i]) && !IsFixedColumn(fixedColumns, i)).ToList();
+        if (column == fill)
+        {
+            // The next column's left edge: it narrows as the fill column widens, down to its minimum, and widens back.
+            result[after[0]] = Math.Max(minWidth(after[0]), result[after[0]] - delta);
+        }
+        else if (delta > 0)
+        {
+            // Wider: the columns after it keep their widths as far as the row's end lets them, the last giving first.
+            var given = 0.0;
+            for (var i = after.Count - 1; i >= 0 && given < delta; i--)
+            {
+                var take = Math.Min(delta - given, Math.Max(0, result[after[i]] - minWidth(after[i])));
+                result[after[i]] -= take;
+                given += take;
+            }
+
+            result[column] += given;
+        }
+        else
+        {
+            // Narrower, down to its minimum: the last column takes what it gives.
+            var width = Math.Max(minWidth(column), result[column] + delta);
+            result[after[^1]] += result[column] - width;
+            result[column] = width;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="column"/>'s splitter resizes anything (<see cref="Resize"/>): a column left of the fill
+    /// column always does; the fill column and those after it need a column after them that isn't fixed to give or
+    /// take the width (the last one's right edge is the row's).
+    /// </summary>
+    public static bool CanResize(IReadOnlyList<double> widths, int column, IReadOnlyList<bool>? fixedColumns = null)
+    {
+        if (column < 0 || column >= widths.Count || IsFixedColumn(fixedColumns, column))
+        {
+            return false;
+        }
+
+        var fill = FillColumn(widths);
+        if (column < fill)
+        {
+            return true;
+        }
+
+        if (column != fill && double.IsNaN(widths[column]))
+        {
+            return false;
+        }
+
+        for (var i = column + 1; i < widths.Count; i++)
+        {
+            if (!double.IsNaN(widths[i]) && !IsFixedColumn(fixedColumns, i))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsFixedColumn(IReadOnlyList<bool>? fixedColumns, int i) => fixedColumns is not null && i < fixedColumns.Count && fixedColumns[i];
 
     /// <summary>
     /// The columns' left edges and widths for a row <paramref name="width"/> wide; the <paramref name="fixedColumns"/>

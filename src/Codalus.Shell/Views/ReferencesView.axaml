@@ -90,7 +90,8 @@
       <TextBox x:Name="FilterBox" Classes="search" Text="{Binding Filter}" PlaceholderText="{l:T references.search}" AutomationProperties.Name="{l:T references.search}" />
     </controls:ToolbarPanel>
 
-    <!-- The column headers: each with its splitter (Code's resizes File, the others their own column) and, for File,
+    <!-- The column headers: each but Kind with its splitter (Code's resizes File, the others their own column, the
+         columns after it moving with its edge, ColumnsPanel.Resize; Kind's right edge is the row's) and, for File,
          Project, Containing member, Containing type and Kind, a filter button with the column's values. -->
     <Border DockPanel.Dock="Top" Classes="refColumns">
       <controls:ColumnsPanel x:Name="Header" controls:ColumnsPanel.Widths="{Binding Widths}">
@@ -154,7 +155,6 @@
             </Button>
             <TextBlock Classes="columnTitle muted" Text="{l:T references.kind}" ToolTip.Tip="{l:T references.kind}" />
           </DockPanel>
-          <Thumb Classes="columnSplitter" Tag="7" />
         </Panel>
       </controls:ColumnsPanel>
     </Border>
