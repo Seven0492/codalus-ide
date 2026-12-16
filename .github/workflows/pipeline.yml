@@ -24,10 +24,10 @@ name: Pipeline
 # skips test and smoke when develop's own run (a nightly) passed on its head (gate). A release is cut from develop as release/X.Y.Z and
 # merged into master by pull request, so develop stays open meanwhile (ADR 0028, 2026-10-21; docs/release/releasing.md).
 # A pull request passes when its one ci job does, the check the branch ruleset requires (ADR 0028, 2026-10-26). A pull
-# request tests what its files need (gate, eng/ci-scope.sh; ADR 0028, 2026-11-13): Linux x64 (test shards and smoke) for
-# most, every OS for the platform paths of eng/ci-platform-paths.txt or the ci:full label, one Linux job of a few test
-# projects for the areas of eng/ci-isolated-paths.txt, and nothing for docs only. develop's nightly and master test
-# everything.
+# request tests what its files need (gate, eng/ci-scope.sh; ADR 0028, 2026-11-13 and 2026-12-16): Linux x64 (test
+# shards and smoke) for any change into develop or a release branch, every OS for a pull request into master or with the
+# ci:full label, one Linux job of a few test projects for the areas of eng/ci-isolated-paths.txt, and nothing for docs
+# only. develop's nightly and master test everything.
 # Manual dispatch runs the branch's pipeline as a dry run by default (everything built and tested, nothing published).
 # The target framework matrix (M33) is compat.yml, by hand.
 on:
@@ -149,9 +149,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v${{ steps.plan.outputs.version }}" -f sha="$GITHUB_SHA" > /dev/null
 
-  # What a pull request tests, from the files it changes (eng/ci-scope.sh; the maintainer's decision, 2026-11-13, ADR
-  # 0028): every OS (as develop's nightly and master's runs) for a file under a path of eng/ci-platform-paths.txt, with the
-  # ci:full label, or into master (a release, a hotfix); only the Linux x64 test shards and smoke otherwise; one Linux
+  # What a pull request tests, from the files it changes (eng/ci-scope.sh; the maintainer's decisions, 2026-11-13 and
+  # 2026-12-16, ADR 0028): every OS (as develop's nightly and master's runs) with the ci:full label or into master (a
+  # release, a hotfix); only the Linux x64 test shards and smoke otherwise, platform-sensitive changes too (the nightly
+  # tests every OS before anything is published, and the release run on master again); one Linux
   # job of the test projects of the areas in eng/ci-isolated-paths.txt (and the tests that scan every file) when nothing
   # else changes; and no test or smoke for docs/** and *.md files only: pushes of those start no run at all
   # (paths-ignore), but a pull request runs so that it reports ci. A push, the nightly or a dispatch tests everything.
@@ -220,7 +221,7 @@ jobs:
             linux)
               test="$(jq '[.[] | select(.os == "ubuntu-latest")]' <<< "$tests")"
               smoke='["ubuntu-latest"]'
-              summary="Linux x64 only: no file under eng/ci-platform-paths.txt changes (the ci:full label tests every OS)." ;;
+              summary="Linux x64 only: Windows, macOS and Linux arm64 test it in the nightly (the ci:full label tests every OS here)." ;;
             isolated)
               test='[{ "os": "ubuntu-latest", "shard": "projects", "shards": "projects", "timeout": 40 }]'
               smoke='["ubuntu-latest"]'
@@ -493,8 +494,8 @@ jobs:
           # A Linux-only pull request publishes the remote server and the Codalus debugger's bundle for this runner's
           # platform alone, the one the smoke test uses (remote.session, debug.remote's stand-in), not linux-arm64's or
           # Android's: each bundle is a trimmed self-contained publish of about a minute, one after another, about 3 of
-          # the step's 13 minutes (2026-12-01). Every bundle's code is under eng/ci-platform-paths.txt, so a pull request
-          # that changes one tests every OS and publishes them all, as do develop's and master's runs and the packages.
+          # the step's 13 minutes (2026-12-01). The other bundles are published by develop's and master's runs, the
+          # packages and a pull request with the ci:full label.
           # The parts packages download on first use (ADR 0119) are published into the app here, so the smoke test runs
           # the remote server, hosts and debuggers this commit builds (CodalusRemoteParts).
           extra=()
