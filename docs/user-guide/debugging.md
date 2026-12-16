@@ -173,7 +173,7 @@ Codalus IDE comes to the front when the program stops, even when the program's w
 
 - **Stepping**: Step Over (`F10`), Step Into (`F11`), Step Out (`Shift+F11`), Continue (`F5`).
 - Under [the Codalus debugger](#the-codalus-debugger) also:
-  - **Set Next Statement** (`Ctrl+Shift+F10`, or the editor's context menu): moves the current statement to the caret's line without running the code between. The line has to be in the method the thread is in, and the status bar says why when a line can't be chosen.
+  - **Set Next Statement** (`Ctrl+Shift+F10`, or the editor's context menu): moves the current statement to the caret's line without running the code between. Or drag the yellow arrow in the breakpoint margin to the line; a click on the arrow still toggles the line's breakpoint. The line has to be in the method the thread is in, and the status bar says why when a line can't be chosen.
   - **Step Into Specific** (`Shift+Alt+F11`): lists the calls of the current line and steps into the one you pick, past the others (`Shout(Join("a", Twice("b")))` offers `Twice`, `Join` and `Shout`).
   - **Returned values**: after Step Out, or a step that leaves a method at its end, Locals shows what the method returned as its first row (`Shout returned`), and `$ReturnValue` reads it in Watch.
   - **Step Back** (`Alt+[`): the calls your code made before the stop, as they were, and the **Timeline** of them: see [Step Back](#step-back).

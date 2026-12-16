@@ -57,8 +57,9 @@ internal static class DebugColors
 /// <summary>
 /// The breakpoint margin (ADR 0007): a filled circle per breakpoint, hollow when disabled or not verified by the
 /// debugger, a diamond for logpoints, a dot inside for conditions and hit counts; an arrow on the current statement.
-/// Clicking toggles a breakpoint; Ctrl+click runs to the line while paused (Run to Click); right-clicking a breakpoint
-/// opens its menu; the pointer over a line without one shows a faint breakpoint where a click puts one. With
+/// Clicking toggles a breakpoint; Ctrl+click runs to the line while paused (Run to Click); dragging the arrow to another
+/// line sets the next statement there; right-clicking a breakpoint opens its menu; the pointer over a line without one
+/// shows a faint breakpoint where a click puts one. With
 /// <paramref name="relocate"/>, breakpoints follow edits to the document.
 /// </summary>
 public sealed class BreakpointMargin : AbstractMargin
@@ -72,6 +73,11 @@ public sealed class BreakpointMargin : AbstractMargin
     private readonly Dictionary<int, TextAnchor> _anchors = [];
     private TextDocument? _document;
     private int? _hoverLine;
+
+    /// <summary>The arrow's line while it is being dragged (pressed on it), and where the pointer has taken it.</summary>
+    private int? _dragFrom;
+    private int? _dragTo;
+    private bool _dragged;
 
     public BreakpointMargin(Func<string> path, BreakpointStore store, Func<int?> currentLine, bool relocate)
     {
@@ -89,6 +95,15 @@ public sealed class BreakpointMargin : AbstractMargin
 
     /// <summary>Run to Click: runs to the line, or returns null when that isn't possible now (the program isn't paused).</summary>
     public Func<int, Task?>? RunToLine { get; init; }
+
+    /// <summary>Whether the arrow can be dragged now: the next statement of the stopped thread can be set.</summary>
+    public Func<bool>? CanMoveCurrentStatement { get; init; }
+
+    /// <summary>Set Next Statement to a line: the arrow was dragged there.</summary>
+    public Func<int, Task>? MoveCurrentStatement { get; init; }
+
+    /// <summary>The line the arrow is being dragged to (one-based, tests); null when it isn't being dragged.</summary>
+    internal int? DragTarget => _dragFrom is not null && _dragged ? _dragTo : null;
 
     /// <summary>Opens the context menu of the breakpoint on a line.</summary>
     public Action<int, Avalonia.Controls.Control>? ShowMenu { get; init; }
@@ -209,11 +224,67 @@ public sealed class BreakpointMargin : AbstractMargin
     {
         base.OnPointerMoved(e);
         var line = TextView is { } view ? LineAt(e.GetPosition(view).Y + view.VerticalOffset) : null;
+        if (_dragFrom is { } from)
+        {
+            if (line != _dragTo)
+            {
+                _dragTo = line;
+                _dragged |= line != from;
+                InvalidateVisual();
+            }
+
+            return;
+        }
+
         if (line != _hoverLine)
         {
             _hoverLine = line;
             InvalidateVisual();
         }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (_dragFrom is not { } from)
+        {
+            return;
+        }
+
+        var to = _dragTo;
+        var dragged = _dragged;
+        EndDrag();
+        e.Pointer.Capture(null);
+        e.Handled = true;
+        if (!dragged)
+        {
+            // Pressed and released on the arrow's line: a click, which toggles its breakpoint.
+            _store.Toggle(_path(), from);
+        }
+        else if (to is { } line && line != from)
+        {
+            MoveCurrentStatement?.Invoke(line);
+        }
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        EndDrag();
+    }
+
+    private void EndDrag()
+    {
+        if (_dragFrom is null)
+        {
+            return;
+        }
+
+        _dragFrom = null;
+        _dragTo = null;
+        _dragged = false;
+        Cursor = new Cursor(StandardCursorType.Hand);
+        InvalidateVisual();
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
@@ -244,7 +315,7 @@ public sealed class BreakpointMargin : AbstractMargin
             var height = line.GetTextLineVisualYPosition(line.TextLines[0], VisualYPosition.LineBottom) - view.VerticalOffset - top;
             var center = new Point(Size / 2, top + (height / 2));
             var radius = Math.Min(Size, height) / 2 - 2;
-            if (number == _hoverLine && !breakpoints.ContainsKey(number))
+            if (number == _hoverLine && _dragFrom is null && !breakpoints.ContainsKey(number))
             {
                 // Where a click puts a breakpoint.
                 using (context.PushOpacity(0.35))
@@ -287,14 +358,24 @@ public sealed class BreakpointMargin : AbstractMargin
 
             if (number == current)
             {
-                var arrow = new PolylineGeometry(
-                    [new Point(2, center.Y - 4), new Point(8, center.Y - 4), new Point(8, center.Y - 7), new Point(14, center.Y), new Point(8, center.Y + 7), new Point(8, center.Y + 4), new Point(2, center.Y + 4)],
-                    isFilled: true);
                 var recorded = Recorded?.Invoke() == true;
-                context.DrawGeometry(recorded ? DebugColors.Recorded : DebugColors.Current, recorded ? DebugColors.RecordedOutline : DebugColors.ArrowOutline, arrow);
+                context.DrawGeometry(recorded ? DebugColors.Recorded : DebugColors.Current, recorded ? DebugColors.RecordedOutline : DebugColors.ArrowOutline, Arrow(center.Y));
+            }
+
+            if (number == DragTarget && number != current)
+            {
+                // Where the dragged arrow goes: the next statement once it's dropped.
+                using (context.PushOpacity(0.5))
+                {
+                    context.DrawGeometry(DebugColors.Current, DebugColors.ArrowOutline, Arrow(center.Y));
+                }
             }
         }
     }
+
+    private static PolylineGeometry Arrow(double y) => new(
+        [new Point(2, y - 4), new Point(8, y - 4), new Point(8, y - 7), new Point(14, y), new Point(8, y + 7), new Point(8, y + 4), new Point(2, y + 4)],
+        isFilled: true);
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
@@ -324,6 +405,20 @@ public sealed class BreakpointMargin : AbstractMargin
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && RunToLine?.Invoke(number) is not null)
         {
             e.Handled = true;
+            return;
+        }
+
+        if (number == _currentLine() && MoveCurrentStatement is not null && CanMoveCurrentStatement?.Invoke() == true)
+        {
+            // The arrow: dragged, it sets the next statement where it's dropped; released where it was, it's a click.
+            _dragFrom = number;
+            _dragTo = number;
+            _dragged = false;
+            _hoverLine = null;
+            Cursor = new Cursor(StandardCursorType.DragMove);
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            InvalidateVisual();
             return;
         }
 

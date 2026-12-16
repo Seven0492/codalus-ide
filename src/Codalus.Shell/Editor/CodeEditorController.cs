@@ -156,6 +156,8 @@ public sealed partial class CodeEditorController : IDisposable
         _breakpointMargin = new BreakpointMargin(() => Model.Path, services.Debugger.Breakpoints, CurrentDebugLine, relocate: attach)
         {
             RunToLine = line => services.Debugger.State == DebugState.Stopped && !_disposed ? services.RunToLineAsync(Model.Path, line) : null,
+            CanMoveCurrentStatement = () => !_disposed && CanMoveCurrentStatement(),
+            MoveCurrentStatement = line => services.SetNextStatementAsync(Model.Path, line),
             ShowMenu = (line, anchor) => services.ShowBreakpointMenu(Model.Path, line, anchor),
             Recorded = () => services.Debugger.InRecordedHistory,
         };
@@ -2639,6 +2641,17 @@ public sealed partial class CodeEditorController : IDisposable
                && Workbench.Projects.SolutionService.PathComparer.Equals(path, Model.Path)
             ? frame.Line
             : null;
+    }
+
+    /// <summary>
+    /// Whether the arrow can be dragged to set the next statement: the live program is stopped under a debugger that sets
+    /// it, and the frame shown is its thread's innermost (a caller's statement can't be moved).
+    /// </summary>
+    private bool CanMoveCurrentStatement()
+    {
+        var debugger = _services.Debugger;
+        return debugger.State == DebugState.Stopped && debugger.CanSetNextStatement && !debugger.InRecordedHistory
+               && debugger.Frames.Count > 0 && debugger.SelectedFrame == debugger.Frames[0];
     }
 
     /// <summary>
