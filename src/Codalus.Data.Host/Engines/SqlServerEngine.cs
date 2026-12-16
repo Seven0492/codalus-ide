@@ -167,6 +167,16 @@ internal sealed partial class SqlServerEngine : DbEngine
         return new SchemaResult(connection.Database, schema, Assemble(objects, columns, constraints, indexes));
     }
 
+    public override async Task<Dictionary<string, string>> DefinitionsAsync(DbConnection connection, CancellationToken cancellationToken)
+    {
+        var rows = await RowsAsync(connection, """
+            SELECT s.name, o.name, m.definition FROM sys.sql_modules m
+            JOIN sys.objects o ON o.object_id = m.object_id JOIN sys.schemas s ON s.schema_id = o.schema_id
+            WHERE o.is_ms_shipped = 0 AND o.type IN ('V', 'P', 'FN', 'IF', 'TF') AND m.definition IS NOT NULL
+            """, cancellationToken).ConfigureAwait(false);
+        return Definitions(rows.Select(r => ((string?)Text(r[0]), Text(r[1]), Text(r[2]))));
+    }
+
     public override async Task<(PlanInfo Plan, List<ResultSetInfo>? Results)> PlanAsync(DbConnection connection, string text, bool actual, Func<DbCommand, Task<List<ResultSetInfo>>> read, CancellationToken cancellationToken)
     {
         var xmls = new List<string>();

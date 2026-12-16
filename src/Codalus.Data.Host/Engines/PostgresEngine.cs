@@ -123,6 +123,21 @@ internal class PostgresEngine : DbEngine
         return new SchemaResult(connection.Database, schema, Assemble(objects, columns, constraints, indexes));
     }
 
+    public override Task AfterFailureAsync(DbConnection connection, bool? wasInTransaction) => RollBackAsync(connection);
+
+    public override async Task<Dictionary<string, string>> DefinitionsAsync(DbConnection connection, CancellationToken cancellationToken)
+    {
+        // Views as CREATE VIEW over pg_get_viewdef's text; functions and procedures as pg_get_functiondef writes them,
+        // but not those an extension made.
+        var rows = await RowsAsync(connection, $"""
+            SELECT schemaname, viewname, 'CREATE VIEW ' || quote_ident(schemaname) || '.' || quote_ident(viewname) || ' AS' || chr(10) || definition FROM pg_views WHERE {Where("schemaname")}
+            UNION ALL
+            SELECT n.nspname, p.proname, pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE p.prokind IN ('f', 'p') AND {Where("n.nspname")} AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+            """, cancellationToken).ConfigureAwait(false);
+        return Definitions(rows.Select(r => ((string?)Text(r[0]), Text(r[1]), Text(r[2]))));
+    }
+
     public override async Task<(PlanInfo Plan, List<ResultSetInfo>? Results)> PlanAsync(DbConnection connection, string text, bool actual, Func<DbCommand, Task<List<ResultSetInfo>>> read, CancellationToken cancellationToken)
     {
         var json = Text(await ScalarAsync(connection, (actual ? "EXPLAIN (ANALYZE, FORMAT JSON) " : "EXPLAIN (FORMAT JSON) ") + text.Trim().TrimEnd(';'), cancellationToken).ConfigureAwait(false));

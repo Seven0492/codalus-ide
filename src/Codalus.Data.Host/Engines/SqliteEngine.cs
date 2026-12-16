@@ -119,6 +119,18 @@ internal sealed class SqliteEngine : DbEngine
         return new SchemaResult("main", null, [.. objects]);
     }
 
+    public override bool? InTransaction(DbConnection connection) =>
+        connection is Microsoft.Data.Sqlite.SqliteConnection { Handle: { } handle } ? SQLitePCL.raw.sqlite3_get_autocommit(handle) == 0 : null;
+
+    public override Task AfterFailureAsync(DbConnection connection, bool? wasInTransaction) =>
+        wasInTransaction == false && InTransaction(connection) == true ? RollBackAsync(connection) : Task.CompletedTask;
+
+    public override async Task<Dictionary<string, string>> DefinitionsAsync(DbConnection connection, CancellationToken cancellationToken)
+    {
+        var rows = await RowsAsync(connection, "SELECT name, sql FROM sqlite_schema WHERE type = 'view' AND sql IS NOT NULL", cancellationToken).ConfigureAwait(false);
+        return Definitions(rows.Select(r => ((string?)null, Text(r[0]), Text(r[1]))));
+    }
+
     public override async Task<(PlanInfo Plan, List<ResultSetInfo>? Results)> PlanAsync(DbConnection connection, string text, bool actual, Func<DbCommand, Task<List<ResultSetInfo>>> read, CancellationToken cancellationToken)
     {
         if (actual)

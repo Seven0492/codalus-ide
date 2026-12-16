@@ -219,6 +219,41 @@ internal abstract class DbEngine
 
     public abstract Task<SchemaResult> SchemaAsync(DbConnection connection, CancellationToken cancellationToken);
 
+    /// <summary>Whether a connection is inside a transaction, where the engine says (SQLite); null where it doesn't.</summary>
+    public virtual bool? InTransaction(DbConnection connection) => null;
+
+    /// <summary>
+    /// After a statement of a query editor's run failed (<paramref name="wasInTransaction"/>: whether the connection was
+    /// in a transaction before the run, where the engine says). A script that began a transaction mustn't leave it open
+    /// on the editor's connection: PostgreSQL and DuckDB abort a transaction at an error, so it can only be rolled back;
+    /// SQLite rolls back one the run began.
+    /// </summary>
+    public virtual Task AfterFailureAsync(DbConnection connection, bool? wasInTransaction) => Task.CompletedTask;
+
+    /// <summary>Rolls a transaction back, if there's one: an engine without one answers with an error or a warning, ignored.</summary>
+    protected static async Task RollBackAsync(DbConnection connection)
+    {
+        try
+        {
+            await ExecuteAsync(connection, "ROLLBACK", CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (DbException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// The definitions of the database's views and routines (M70d's schema compare), keyed by
+    /// <see cref="Schema.SchemaSnapshot.Key"/>: each as the statement that creates it. Engines without them compare
+    /// views and routines by name only.
+    /// </summary>
+    public virtual Task<Dictionary<string, string>> DefinitionsAsync(DbConnection connection, CancellationToken cancellationToken) =>
+        Task.FromResult(new Dictionary<string, string>(StringComparer.Ordinal));
+
+    /// <summary>Definitions from rows of (schema, name, definition); an overloaded routine's definitions joined.</summary>
+    protected static Dictionary<string, string> Definitions(IEnumerable<(string? Schema, string Name, string Definition)> rows) =>
+        rows.GroupBy(r => Schema.SchemaSnapshot.Key(r.Schema, r.Name)).ToDictionary(g => g.Key, g => string.Join("\n\n", g.Select(r => r.Definition)), StringComparer.Ordinal);
+
     /// <summary>SQL Server splits batches on <c>GO</c>; the others run the text as one command.</summary>
     public virtual IReadOnlyList<string> Batches(string text) => [text];
 
