@@ -155,7 +155,13 @@ public sealed class IdeToolsShellTests
         await f.Shell.OpenSolutionAsync(Path.Combine(folder, "Testing.slnx"));
 
         var run = await CallAsync(f, "run_tests", """{"project":"XunitV2Tests","filter":"CalculatorTests"}""");
-        Assert.False(run.IsError, run.Text);
+
+        // Windows CI found none of them in 60 s (run 49788342564), with nothing to say why: the tree and the plugins' log.
+        Assert.False(run.IsError, run.IsError
+            ? run.Text + "\nTest Explorer:\n" + f.Shell.Tests.Read(r => string.Join('\n', r.SelectMany(n => n.SelfAndDescendants()).Take(120)
+                .Select(n => $"  {n.FullLabel}{(n.Error is { } e ? " (" + e + ")" : "")}")))
+              + "\nPlugins:\n" + f.Shell.Plugins.PluginLog.GetText()
+            : run.Text);
         Assert.Contains("this run:", run.Text, StringComparison.Ordinal);
         Assert.Contains("FAILED ", run.Text, StringComparison.Ordinal);
         Assert.Contains("Fails", run.Text, StringComparison.Ordinal);
