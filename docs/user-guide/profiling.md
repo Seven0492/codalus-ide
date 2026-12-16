@@ -88,7 +88,7 @@ Meters show counters as their change per interval, gauges as their value, and hi
 
 ## The Requests window
 
-**Debug → Windows → Requests** lists each request your ASP.NET Core app serves, the newest first, with the database commands it ran. While the window is open it follows the app you run (`Ctrl+F5`), debug (`F5`) or profile on this machine; when several run, a box at the toolbar's start picks one. Nothing is added to the app or its project: the window reads the events the app already raises (ASP.NET Core's hosting events, EF Core's and SqlClient's commands through .NET's diagnostic events, and the database spans of `ActivitySource`s such as Npgsql's) over a diagnostics session that starts when the window opens and stops when you close it or the app ends. Requests served before the window opened aren't known.
+**Debug → Windows → Requests** lists each request your ASP.NET Core app serves, the newest first, with the database commands it ran. While the window is open it follows the app you run (`Ctrl+F5`), debug (`F5`) or profile on this machine, the app **Start with Hot Reload** runs under `dotnet watch` (**App (dotnet watch, 4242)**: the app's process, not the watcher's, from the .NET 11 SDK on; after a restart for an edit, the new process), an Aspire AppHost's project resources (**api (Aspire resource, 4242)**, or debugged with it), and on Linux the .NET services of the compose app the IDE runs in fast mode (**web (compose service)**: through the diagnostic port its runtime connects to, as the [profiler reaches a service](containers.md); debugged or not); when several run, a box at the toolbar's start picks one. Nothing is added to the app or its project: the window reads the events the app already raises (ASP.NET Core's hosting events, EF Core's and SqlClient's commands through .NET's diagnostic events, and the database spans of `ActivitySource`s such as Npgsql's) over a diagnostics session that starts when the window opens and stops when you close it or the app ends. Requests served before the window opened aren't known.
 
 Each request shows its time, method, path and query, the route template of the endpoint that handled it (the [Endpoints Explorer](web.md#the-endpoints-explorer)'s), its status, its duration, its commands' count and total time, and its marks:
 - **N+1**: the same command (its values and literals aside) run five times or more in one request, as a loop that queries once per row does;
@@ -101,7 +101,7 @@ Select a request to see its commands in order: when each started in the request,
 
 Agents read the same list with the `app_requests` tool ([ai.md](ai.md#the-ides-tools)).
 
-Not available yet: compose services and Aspire resources, apps run with Hot Reload (`dotnet watch`), apps on a remote machine, and apps the IDE didn't start.
+Not available yet: apps on a remote machine, apps the IDE didn't start, compose services on macOS and Windows or on an engine in WSL (Docker Desktop's file sharing doesn't carry the diagnostic port's socket), and apps `dotnet watch` runs with the .NET 10 SDK (its Hot Reload agent doesn't say the app's process id).
 
 ## Good to know
 
