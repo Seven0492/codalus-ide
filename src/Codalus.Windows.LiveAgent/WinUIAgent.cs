@@ -47,14 +47,18 @@ internal sealed class WinUIAgent(Action<string> send)
         }
 
         var application = WinUI.CurrentApplication() ?? throw new InvalidOperationException("The app hasn't started WinUI yet.");
-        var windows = WinUI.WindowsOf(application);
-        if (windows.Count == 0)
+
+        // The windows the app keeps, found in fields: a window's own members (its AppWindow, its content) answer only on
+        // its thread, and read from this one they threw, so every window looked closed and the tree stayed empty
+        // (WinUIShellTests on Windows CI, PR #768's run 49916130862). Its DispatcherQueue answers on any thread.
+        var kept = WinUI.WindowsOf(application);
+        if (kept.Count == 0)
         {
             return command == "windows" ? string.Empty : throw new InvalidOperationException("The app has no window yet.");
         }
 
-        var queue = WinUI.DispatcherQueueOf(windows[0]) ?? throw new InvalidOperationException("The app's window has no dispatcher queue.");
-        return AgentLink.OnUiThread(WinUI.HasThreadAccess(queue), work => WinUI.TryEnqueue(queue, work), () => command switch
+        var queue = WinUI.DispatcherQueueOf(kept[0]) ?? throw new InvalidOperationException("The app's window has no dispatcher queue.");
+        return AgentLink.OnUiThread(WinUI.HasThreadAccess(queue), work => WinUI.TryEnqueue(queue, work), () => WinUI.Open(kept) is { Count: > 0 } windows ? command switch
         {
             "windows" => Windows(windows),
             "tree" => Tree(Element(Arg(2)), Arg(3) == "visual"),
@@ -67,7 +71,7 @@ internal sealed class WinUIAgent(Action<string> send)
                 // TODO(issue): Break When Value Changes, the style explanation and the desktop-app tools for agents in WinUI apps.
                 throw new NotSupportedException("WinUI apps don't have this yet (" + command + ")."),
             _ => throw new InvalidOperationException("Unknown command " + command),
-        });
+        } : command == "windows" ? string.Empty : throw new InvalidOperationException("The app has no window open."));
     }
 
     // ------------------------------------------------------------------ ids
@@ -356,7 +360,10 @@ internal static class WinUI
 
     public static bool IsWindow(object value) => TypeOf("Microsoft.UI.Xaml.Window") is { } window && window.IsInstanceOfType(value);
 
-    /// <summary>The windows the app keeps: in the application's fields, and in those windows' fields, once each.</summary>
+    /// <summary>
+    /// The windows the app keeps: in the application's fields, and in those windows' fields, once each, closed ones too.
+    /// Only managed fields are read, so it works on any thread; <see cref="Open"/> leaves out the closed ones.
+    /// </summary>
     public static List<object> WindowsOf(object application)
     {
         var result = new List<object>();
@@ -378,9 +385,14 @@ internal static class WinUI
             }
         }
 
-        // Closed windows stay in fields; a closed window's content is gone (its AppWindow is null).
-        return [.. result.Where(w => Get(w, "AppWindow") is not null)];
+        return result;
     }
+
+    /// <summary>
+    /// The open ones of <paramref name="windows"/>, on their UI thread: closed windows stay in fields, and a closed window's
+    /// content is gone (its AppWindow is null). Off that thread every window reads as closed.
+    /// </summary>
+    public static List<object> Open(List<object> windows) => [.. windows.Where(w => Get(w, "AppWindow") is not null)];
 
     private static IEnumerable<object?> FieldValues(object owner)
     {
