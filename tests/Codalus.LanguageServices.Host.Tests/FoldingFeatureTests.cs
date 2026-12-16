@@ -84,6 +84,149 @@ public sealed class FoldingFeatureTests
         Assert.Contains(folding.Ranges, r => r.Kind == FoldingKinds.Comment && r.CollapsedText == "/// Creates the service. …");
     }
 
+    /// <summary>
+    /// The lines of the range (not a comment) that starts <paramref name="above"/> lines above the first line holding
+    /// <paramref name="marker"/>, counted from its start: (0, 3) folds the three lines below it.
+    /// </summary>
+    private static (int Start, int End) LinesAt((FoldingRange[] Ranges, SourceText Text) folding, string marker, int above = 0)
+    {
+        var offset = folding.Text.ToString().IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(offset >= 0, marker);
+        var line = folding.Text.Lines.GetLineFromPosition(offset).LineNumber - above;
+        var range = Assert.Single(folding.Ranges, r => r.StartLine == line && r.Kind != FoldingKinds.Comment);
+        return (range.StartLine - line, range.EndLine - line);
+    }
+
+    [Fact]
+    public async Task Csharp_statements_blocks_fold_from_their_keyword_to_their_closing_brace()
+    {
+        var folding = await FoldAsync(LanguageNames.CSharp, """
+            public sealed class Startup
+            {
+                public void ConfigureServices(object builder, bool enableScheduler, int[] items, object gate, System.IDisposable resource, object? value)
+                {
+                    if (enableScheduler)
+                    {
+                        Configure(options =>
+                        {
+                            options.ToString();
+                        });
+                    }
+
+                    if (enableScheduler) {
+                        items[0] = 1;
+                    } else if (items.Length > 1) {
+                        items[0] = 2;
+                    } else {
+                        items[0] = 3;
+                    }
+
+                    try
+                    {
+                        items[0] = 4;
+                    }
+                    catch (System.Exception)
+                    {
+                        items[0] = 5;
+                    }
+                    finally
+                    {
+                        items[0] = 6;
+                    }
+
+                    try {
+                        items[0] = 7;
+                    } catch {
+                        items[0] = 8;
+                    }
+
+                    foreach (var item in items)
+                    {
+                        items[0] = item;
+                    }
+
+                    for (var i = 0; i < items.Length; i++)
+                    {
+                        items[i] = i;
+                    }
+
+                    while (items[0] > 0)
+                    {
+                        items[0]--;
+                    }
+
+                    do {
+                        items[0]++;
+                    } while (items[0] < 10);
+
+                    using (resource)
+                    {
+                        items[0] = 9;
+                    }
+
+                    lock (gate)
+                    {
+                        items[0] = 10;
+                    }
+
+                    {
+                        items[0] = 11;
+                    }
+
+                    switch (items[0])
+                    {
+                        case 1:
+                        {
+                            items[0] = 12;
+                            break;
+                        }
+                    }
+
+                    var anonymous = new
+                    {
+                        Name = "Contoso",
+                    };
+
+                    var matches = value is string
+                    {
+                        Length: > 0,
+                    };
+                }
+
+                private static void Configure(System.Action<object> configure) => configure(new object());
+            }
+            """);
+
+        Assert.Equal((0, 6), LinesAt(folding, "if (enableScheduler)")); // to its brace: the lambda's "});" is inside
+        Assert.Equal((0, 2), LinesAt(folding, "options.ToString()", above: 1)); // the lambda, as before
+
+        // "} else {" stays when the block above it collapses.
+        Assert.Equal((0, 1), LinesAt(folding, "if (enableScheduler) {"));
+        Assert.Equal((0, 1), LinesAt(folding, "} else if"));
+        Assert.Equal((0, 2), LinesAt(folding, "} else {"));
+
+        Assert.Equal((0, 3), LinesAt(folding, "items[0] = 4", above: 2));
+        Assert.Equal((0, 3), LinesAt(folding, "catch (System.Exception)"));
+        Assert.Equal((0, 3), LinesAt(folding, "finally"));
+        Assert.Equal((0, 1), LinesAt(folding, "try {"));
+        Assert.Equal((0, 2), LinesAt(folding, "} catch {"));
+
+        Assert.Equal((0, 3), LinesAt(folding, "foreach (var item in items)"));
+        Assert.Equal((0, 3), LinesAt(folding, "for (var i = 0;"));
+        Assert.Equal((0, 3), LinesAt(folding, "while (items[0] > 0)"));
+        Assert.Equal((0, 1), LinesAt(folding, "do {"));
+        Assert.Equal((0, 3), LinesAt(folding, "using (resource)"));
+        Assert.Equal((0, 3), LinesAt(folding, "lock (gate)"));
+        Assert.Equal((0, 2), LinesAt(folding, "items[0] = 11", above: 1)); // a block of its own
+        Assert.Equal((0, 7), LinesAt(folding, "switch (items[0])"));
+        Assert.Equal((0, 3), LinesAt(folding, "items[0] = 12", above: 1)); // a case's block
+        Assert.Equal((0, 2), LinesAt(folding, "Name = \"Contoso\"", above: 1)); // an anonymous object
+        Assert.Equal((0, 2), LinesAt(folding, "Length: > 0", above: 1)); // a property pattern
+
+        // Statements' blocks have no kind: Collapse to Definitions leaves them to their member.
+        Assert.All(folding.Ranges.Where(r => r.Kind != FoldingKinds.Member && r.StartLine > 3), r => Assert.Null(r.Kind));
+    }
+
     [Fact]
     public async Task Visual_basic_members_are_definitions_and_their_containers_are_not()
     {
