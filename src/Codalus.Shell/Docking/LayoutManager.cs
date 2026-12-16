@@ -158,6 +158,9 @@ public sealed class LayoutManager : ObservableObject
     /// <summary>A tool window <see cref="ShowExtraToolWindow"/> opened was closed: it is gone for good.</summary>
     public event EventHandler<ToolWindowDockable>? ExtraToolWindowClosed;
 
+    /// <summary>A registered tool window was closed (its id): a window that works only while open stops (M73).</summary>
+    public event EventHandler<string>? ToolWindowClosed;
+
     /// <summary>
     /// Opens another instance of a tool window (a References window Keep Results left, 0.6): <paramref name="descriptor"/>
     /// isn't registered, so the View menu doesn't list it and a restart doesn't restore it. It opens as a tab beside
@@ -602,6 +605,10 @@ public sealed class LayoutManager : ObservableObject
         else if (e.Dockable is ToolWindowDockable tool && _registry.Find(tool.Id) is null && _tools.Remove(tool.Id))
         {
             ExtraToolWindowClosed?.Invoke(this, tool);
+        }
+        else if (e.Dockable is ToolWindowDockable registered)
+        {
+            ToolWindowClosed?.Invoke(this, registered.Id);
         }
 
         UpdateActiveDocument();

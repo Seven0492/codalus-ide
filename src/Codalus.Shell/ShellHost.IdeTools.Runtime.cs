@@ -35,6 +35,7 @@ public sealed partial class ShellHost
             "profile_stop" => await ProfileStopToolAsync(args, root, cancellationToken).ConfigureAwait(true),
             "memory_snapshot" => await MemorySnapshotToolAsync(args, cancellationToken).ConfigureAwait(true),
             "memory_compare" => await MemoryCompareToolAsync(args, cancellationToken).ConfigureAwait(true),
+            "app_requests" => await AppRequestsToolAsync(args, cancellationToken).ConfigureAwait(true),
             _ => throw new McpException($"There is no tool '{tool}'."),
         };
         return result with { Text = result.Text.ReplaceLineEndings("\n") };

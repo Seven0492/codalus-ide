@@ -86,9 +86,27 @@ When the session has a full dump, **Retained Sizes of the Full Dump** opens its 
 
 Meters show counters as their change per interval, gauges as their value, and histograms as their 50th, 95th and 99th percentiles. The export button writes **CSV**, one row per value (seconds, provider, counter, tags, unit, kind, value); its arrow offers **Export JSON** too, each counter's values.
 
+## The Requests window
+
+**Debug → Windows → Requests** lists each request your ASP.NET Core app serves, the newest first, with the database commands it ran. While the window is open it follows the app you run (`Ctrl+F5`), debug (`F5`) or profile on this machine; when several run, a box at the toolbar's start picks one. Nothing is added to the app or its project: the window reads the events the app already raises (ASP.NET Core's hosting events, EF Core's and SqlClient's commands through .NET's diagnostic events, and the database spans of `ActivitySource`s such as Npgsql's) over a diagnostics session that starts when the window opens and stops when you close it or the app ends. Requests served before the window opened aren't known.
+
+Each request shows its time, method, path and query, the route template of the endpoint that handled it (the [Endpoints Explorer](web.md#the-endpoints-explorer)'s), its status, its duration, its commands' count and total time, and its marks:
+- **N+1**: the same command (its values and literals aside) run five times or more in one request, as a loop that queries once per row does;
+- **slow commands** (100 ms or more) and **slow** requests (1 s or more);
+- **failed commands**, and an **exception** that ended the request (a 500, say).
+
+The thresholds are settings: **Debugging → Requests: Repeated Commands Marked as N+1**, **Requests: Slow Command (ms)** and **Requests: Slow Request (ms)**. Filter by path, route, method or status, or tick **Marked only**.
+
+Select a request to see its commands in order: when each started in the request, how long it took, its rows (the rows changed, or those read where the provider counts them), its marks and its text; the first marked one is selected. The selected command shows its full text and its parameters. Their values show when the app logs them, as EF Core does with `EnableSensitiveDataLogging()` (usually in Development only); otherwise each shows as `?`. Double-click a command, or **Open in Query Editor**, to run it against one of your connections. **Go to Endpoint** (or double-click the request) opens the endpoint's handler, **Copy as .http** copies the request for a [`.http` file](web.md#http-files), on the address the app listens on, and **Copy** copies the request and its commands as text. The window keeps the latest 1,000 requests.
+
+Agents read the same list with the `app_requests` tool ([ai.md](ai.md#the-ides-tools)).
+
+Not available yet: compose services and Aspire resources, apps run with Hot Reload (`dotnet watch`), apps on a remote machine, and apps the IDE didn't start.
+
 ## Good to know
 
 - Profiling the startup project builds it, so it needs a trusted solution; attaching to a running process doesn't.
+- The Requests window lists a request within about a second and a half of its end: the runtime hands its events over in batches, and the window waits for the next one.
 - Stacks are managed code only: time spent in the runtime itself or in native libraries shows up under the managed code that called it.
 - A heap snapshot runs a full garbage collection that pauses the program while the heap is walked.
 - Snapshots are kept as `.nettrace` files of the runtime's heap events. `dotnet-gcdump`'s `.gcdump` files open too; neither records fields, so their paths name the objects without the fields that hold them (a dump's name both).

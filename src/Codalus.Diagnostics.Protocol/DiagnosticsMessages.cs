@@ -34,6 +34,13 @@ public static class DiagnosticsMethods
     /// <summary>Notification (host → shell): a live session ended (the process exited, or an error).</summary>
     public const string SessionEnded = "diag/sessionEnded";
 
+    /// <summary>A live requests session (M73): an ASP.NET Core app's requests with their database commands and spans.</summary>
+    public const string RequestsStart = "diag/requests/start";
+    public const string RequestsStop = "diag/requests/stop";
+
+    /// <summary>Notification (host → shell): the requests of a session that ended since the last update.</summary>
+    public const string RequestsUpdate = "diag/requests/update";
+
     public const string TraceStart = "diag/trace/start";
     public const string TraceStop = "diag/trace/stop";
     public const string TraceOpen = "diag/trace/open";
@@ -257,6 +264,51 @@ public sealed record RuntimeEvent(double At, string Kind, string Text, int? Gene
 public sealed record RuntimeEventsUpdate(string Session, IReadOnlyList<RuntimeEvent> Events);
 
 public sealed record SessionEndedParams(string Session, string? Error);
+
+/// <summary>Starts following an ASP.NET Core app's requests (M73), by process id or diagnostic port as <see cref="CountersStartParams"/>.</summary>
+public sealed record RequestsStartParams(string Session, int ProcessId, string? DiagnosticPort = null);
+
+/// <summary>
+/// A request an ASP.NET Core app served (M73): its method, path and query, the status it answered with, when it started
+/// and how long it took, and what ran for it. <c>Id</c> is the request's trace and span ids.
+/// </summary>
+public sealed record AppRequest(
+    string Id,
+    DateTimeOffset StartedAt,
+    string Method,
+    string Path,
+    string? Query,
+    int? Status,
+    double DurationMilliseconds,
+    IReadOnlyList<AppCommand> Commands,
+    IReadOnlyList<AppSpan> Spans,
+    IReadOnlyList<string> Exceptions);
+
+/// <summary>
+/// A database command run for a request: its text, the database, its start (milliseconds after the request's), its
+/// duration (null: it never ended), the provider that reported it (<c>EF Core</c>, <c>SqlClient</c>, an ActivitySource's
+/// name), the reads of its results (EF Core's: every read, the one that found the end too) or the rows it changed, its
+/// error, and its parameters (the values only when the app's EF Core logs them, <c>EnableSensitiveDataLogging</c>).
+/// </summary>
+public sealed record AppCommand(
+    double OffsetMilliseconds,
+    double? DurationMilliseconds,
+    string Text,
+    string? Database,
+    string Source,
+    int? Reads = null,
+    int? RowsAffected = null,
+    string? Error = null,
+    IReadOnlyList<AppParameter>? Parameters = null);
+
+/// <summary>A command's parameter: its name, its value (null: the app doesn't log values) and what the log adds (its type, size).</summary>
+public sealed record AppParameter(string Name, string? Value, string? Details = null);
+
+/// <summary>An <c>Activity</c> that ran for a request (an outgoing HTTP call, the app's own spans): its start after the request's, duration, name and tags.</summary>
+public sealed record AppSpan(double OffsetMilliseconds, double DurationMilliseconds, string Name, string? Source, string? Kind, string? Status, string? Tags);
+
+/// <summary>Requests that ended since the last update, the oldest first.</summary>
+public sealed record RequestsUpdate(string Session, IReadOnlyList<AppRequest> Requests);
 
 /// <summary>
 /// Records a trace to <c>OutputPath</c>: the <c>Tools</c> named (<see cref="TraceTools"/>; null: CPU only) with the
@@ -622,6 +674,8 @@ public sealed record HeapHoldersResult(IReadOnlyList<HeapHolder> Holders, int Mo
 [JsonSerializable(typeof(CountersUpdate))]
 [JsonSerializable(typeof(RuntimeEventsUpdate))]
 [JsonSerializable(typeof(SessionEndedParams))]
+[JsonSerializable(typeof(RequestsStartParams))]
+[JsonSerializable(typeof(RequestsUpdate))]
 [JsonSerializable(typeof(TraceStartParams))]
 [JsonSerializable(typeof(TraceStopResult))]
 [JsonSerializable(typeof(TraceOpenParams))]
