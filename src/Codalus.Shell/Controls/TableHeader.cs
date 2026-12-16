@@ -220,31 +220,13 @@ public sealed class TableHeader : Border
     }
 
     /// <summary>
-    /// Moves the splitter at the right edge of <paramref name="column"/> by <paramref name="delta"/> pixels: the fill
-    /// column's narrows or widens the next column (the fill column takes the rest), another's widens or narrows its own.
+    /// Moves the splitter at the right edge of <paramref name="column"/> by <paramref name="delta"/> pixels, the edge
+    /// following the pointer and the columns after it moving with it (<see cref="ColumnsPanel.Resize"/>): left of the
+    /// fill column, the fill column takes the difference; right of it, the row's end (the last column first); the fill
+    /// column's own moves the next column's left edge.
     /// </summary>
-    public void Resize(int column, double delta)
-    {
-        var widths = _widths.ToArray();
-        if (column < 0 || column >= widths.Length)
-        {
-            return;
-        }
-
-        if (double.IsNaN(widths[column]))
-        {
-            if (column + 1 < widths.Length && !double.IsNaN(widths[column + 1]))
-            {
-                widths[column + 1] = Math.Max(Columns[column + 1].MinWidth, widths[column + 1] - delta);
-            }
-        }
-        else
-        {
-            widths[column] = Math.Max(Columns[column].MinWidth, widths[column] + delta);
-        }
-
-        Apply(widths);
-    }
+    public void Resize(int column, double delta) =>
+        Apply(ColumnsPanel.Resize(_widths, column, delta, i => Columns[i].MinWidth, FixedColumns()));
 
     /// <summary>Back to the columns' own widths and no sort (the window's own order).</summary>
     public void Reset()
@@ -314,7 +296,7 @@ public sealed class TableHeader : Border
             }
 
             var host = new Panel { Children = { cell } };
-            if (!column.IsFixed && !(double.IsNaN(column.Width) && (i + 1 >= Columns.Count || Columns[i + 1].IsFixed)))
+            if (ColumnsPanel.CanResize(DefaultWidths(Columns), i, FixedColumns()))
             {
                 host.Children.Add(new Thumb { Classes = { "columnSplitter" }, Tag = i });
             }
@@ -326,6 +308,8 @@ public sealed class TableHeader : Border
         Apply(DefaultWidths(Columns), share: false);
         UpdateGlyphs();
     }
+
+    private bool[] FixedColumns() => [.. Columns.Select(c => c.IsFixed)];
 
     /// <summary>Gives <see cref="Target"/> the rows, sorted when a column is sorted by.</summary>
     private void ShowItems()
@@ -355,7 +339,7 @@ public sealed class TableHeader : Border
     private void Apply(IReadOnlyList<double> widths, bool share = true)
     {
         _widths = widths;
-        IReadOnlyList<bool> fixedColumns = [.. Columns.Select(c => c.IsFixed)];
+        var fixedColumns = FixedColumns();
         ColumnsPanel.SetWidths(_panel, widths);
         ColumnsPanel.SetFixed(_panel, fixedColumns);
         if (Target is { } target)
