@@ -147,7 +147,7 @@ public sealed class TableWindowsGitDataTests
         Assert.Equal(6, header.Columns.Count);
         Assert.All(header.Columns, c => Assert.Null(c.SortKey));
         Assert.True(double.IsNaN(header.Widths[2]));
-        Assert.Equal(5, header.GetVisualDescendants().OfType<Thumb>().Count()); // none on the graph's; the message's resizes Author
+        Assert.Equal(4, header.GetVisualDescendants().OfType<Thumb>().Count()); // none on the graph's or ID's (its right edge is the row's); the message's resizes Author
         var row = list.GetVisualDescendants().OfType<ColumnsPanel>().First();
         Assert.Equal(header.Widths, ColumnsPanel.GetWidths(row));
 
