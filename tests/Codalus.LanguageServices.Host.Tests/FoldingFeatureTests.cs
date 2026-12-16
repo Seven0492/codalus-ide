@@ -258,4 +258,107 @@ public sealed class FoldingFeatureTests
         Assert.Equal(FoldingKinds.Member, KindAt(folding, "Public ReadOnly Property Retries"));
         Assert.Equal(FoldingKinds.Member, KindAt(folding, "Get"));
     }
+
+    [Fact]
+    public async Task Visual_basic_statements_blocks_fold_part_by_part()
+    {
+        var folding = await FoldAsync(LanguageNames.VisualBasic, """
+            Public Module Startup
+                Public Sub Configure(enableScheduler As Boolean, items As Integer(), gate As Object, resource As IDisposable)
+                    If enableScheduler Then
+                        items(0) = 1
+                    ElseIf items.Length > 1 Then
+                        items(0) = 2
+                    Else
+                        items(0) = 3
+                    End If
+
+                    If enableScheduler Then
+                        items(0) = 4
+                    End If
+
+                    Try
+                        items(0) = 5
+                    Catch ex As InvalidOperationException
+                        items(0) = 6
+                    Catch
+                        items(0) = 7
+                    Finally
+                        items(0) = 8
+                    End Try
+
+                    For Each item In items
+                        items(0) = item
+                    Next
+
+                    For i = 0 To items.Length - 1
+                        items(i) = i
+                    Next
+
+                    While items(0) > 0
+                        items(0) -= 1
+                    End While
+
+                    Do
+                        items(0) += 1
+                    Loop While items(0) < 10
+
+                    Select Case items(0)
+                        Case 1
+                            items(0) = 9
+                        Case Else
+                            items(0) = 10
+                    End Select
+
+                    Using resource
+                        items(0) = 11
+                    End Using
+
+                    SyncLock gate
+                        items(0) = 12
+                    End SyncLock
+
+                    With items
+                        .SetValue(13, 0)
+                    End With
+
+                    Dim order = New With {
+                        .Name = "Contoso"
+                    }
+
+                    Dim numbers = New List(Of Integer) From {
+                        1,
+                        2
+                    }
+                End Sub
+            End Module
+            """);
+
+        // If, ElseIf and Else: each to the line before the next part, the last to End If.
+        Assert.Equal((0, 1), LinesAt(folding, "If enableScheduler Then"));
+        Assert.Equal((0, 1), LinesAt(folding, "ElseIf items.Length > 1"));
+        Assert.Equal((0, 2), LinesAt(folding, "items(0) = 3", above: 1)); // Else
+        Assert.Equal((0, 2), LinesAt(folding, "items(0) = 4", above: 1)); // an If alone folds to its End If
+
+        Assert.Equal((0, 1), LinesAt(folding, "items(0) = 5", above: 1));
+        Assert.Equal((0, 1), LinesAt(folding, "Catch ex As"));
+        Assert.Equal((0, 1), LinesAt(folding, "items(0) = 7", above: 1));
+        Assert.Equal((0, 2), LinesAt(folding, "Finally"));
+
+        Assert.Equal((0, 2), LinesAt(folding, "For Each item In items"));
+        Assert.Equal((0, 2), LinesAt(folding, "For i = 0 To"));
+        Assert.Equal((0, 2), LinesAt(folding, "While items(0) > 0"));
+        Assert.Equal((0, 2), LinesAt(folding, "items(0) += 1", above: 1)); // Do … Loop
+        Assert.Equal((0, 5), LinesAt(folding, "Select Case items(0)"));
+        Assert.Equal((0, 1), LinesAt(folding, "Case 1")); // to its last statement: the next Case stays in sight
+        Assert.Equal((0, 1), LinesAt(folding, "Case Else"));
+        Assert.Equal((0, 2), LinesAt(folding, "Using resource"));
+        Assert.Equal((0, 2), LinesAt(folding, "SyncLock gate"));
+        Assert.Equal((0, 2), LinesAt(folding, "With items"));
+        Assert.Equal((0, 2), LinesAt(folding, "Dim order = New With {"));
+        Assert.Equal((0, 3), LinesAt(folding, "From {"));
+
+        // Statements' blocks have no kind: Collapse to Definitions leaves them to their member.
+        Assert.All(folding.Ranges.Where(r => r.StartLine > 1), r => Assert.Null(r.Kind));
+    }
 }
