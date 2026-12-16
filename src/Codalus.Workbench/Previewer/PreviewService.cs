@@ -183,6 +183,15 @@ public sealed class PreviewService : IAsyncDisposable
             ? agent
             : null;
 
+    /// <summary>The live agent in Windows Forms and WinUI 3 apps (M72c, ADR 0136): its file in <c>liveagent/</c> beside the WPF previewer.</summary>
+    public const string WindowsLiveAgentFileName = "Codalus.Windows.LiveAgent.dll";
+
+    /// <summary>The live agent in Windows Forms and WinUI 3 apps: <c>liveagent/</c> beside <see cref="ResolveWpfPreviewer"/>, or null.</summary>
+    public static string? ResolveWindowsLiveAgent() =>
+        ResolveWpfPreviewer() is { } previewer && Path.Combine(Path.GetDirectoryName(previewer)!, "liveagent", WindowsLiveAgentFileName) is var agent && File.Exists(agent)
+            ? agent
+            : null;
+
     /// <summary>
     /// The previewer a XAML file gets: an <c>.axaml</c> file, or a file of a project that references Avalonia, is
     /// Avalonia's; another <c>.xaml</c> file of a WPF project (<c>UseWPF</c>) is WPF's, as for the C# host's dialect

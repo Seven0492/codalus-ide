@@ -24,6 +24,7 @@
     <Project Path="src/Codalus.Maui.LiveAgent/Codalus.Maui.LiveAgent.csproj" />
     <Project Path="src/Codalus.Previewer.Maui/Codalus.Previewer.Maui.csproj" />
     <Project Path="src/Codalus.Previewer.Wpf/Codalus.Previewer.Wpf.csproj" />
+    <Project Path="src/Codalus.Windows.LiveAgent/Codalus.Windows.LiveAgent.csproj" />
     <Project Path="src/Codalus.WinForms.Designer/Codalus.WinForms.Designer.csproj" />
     <Project Path="src/Codalus.WinForms.DesignTools.Protocol/Codalus.WinForms.DesignTools.Protocol.csproj" />
     <Project Path="src/Codalus.WinForms.DesignTools.Server/Codalus.WinForms.DesignTools.Server.csproj" />

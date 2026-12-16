@@ -162,7 +162,7 @@ public sealed partial class ShellHost
     private void OnSavedForXamlHotReload(string path)
     {
         if (!(path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
-            || Live is not { IsConnected: true } session || !Workbench.Settings.GetBoolean(XamlHotReloadSetting, true))
+            || Live is not { IsConnected: true } session || !Workbench.Settings.GetBoolean(XamlHotReloadSetting, true) || !LiveAppTakesXaml())
         {
             return;
         }
@@ -173,7 +173,7 @@ public sealed partial class ShellHost
     /// <summary>Whether a save of <paramref name="path"/> goes to the running app through XAML Hot Reload.</summary>
     private bool XamlHotReloadTakes(string path) =>
         (path.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
-        && Live is { IsConnected: true } && Workbench.Settings.GetBoolean(XamlHotReloadSetting, true);
+        && Live is { IsConnected: true } && Workbench.Settings.GetBoolean(XamlHotReloadSetting, true) && LiveAppTakesXaml();
 
     /// <summary>Loads the saved file into the app, and says how it went: the status bar, the Error List, a restart offer.</summary>
     public async Task<LiveReloadResult?> ApplyXamlAsync(LiveSession session, string path)
