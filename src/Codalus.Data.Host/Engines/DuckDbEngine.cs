@@ -92,6 +92,22 @@ internal sealed class DuckDbEngine : DbEngine
         return new SchemaResult(Text(await ScalarAsync(connection, "SELECT current_database()", cancellationToken).ConfigureAwait(false)), schema, Assemble(objects, columns, constraints, indexes));
     }
 
+    public override Task AfterFailureAsync(DbConnection connection, bool? wasInTransaction) => RollBackAsync(connection);
+
+    public override async Task<Dictionary<string, string>> DefinitionsAsync(DbConnection connection, CancellationToken cancellationToken)
+    {
+        const string Mine = "database_name = current_database() AND NOT internal";
+        var rows = (await RowsAsync(connection, $"SELECT schema_name, view_name, sql FROM duckdb_views() WHERE {Mine} AND sql IS NOT NULL", cancellationToken).ConfigureAwait(false))
+            .Select(r => ((string?)Text(r[0]), Text(r[1]), Text(r[2]))).ToList();
+        foreach (var macro in await RowsAsync(connection, $"SELECT schema_name, function_name, function_type, parameters, macro_definition FROM duckdb_functions() WHERE {Mine} AND function_type IN ('macro', 'table_macro')", cancellationToken).ConfigureAwait(false))
+        {
+            var name = "\"" + Text(macro[0]).Replace("\"", "\"\"", StringComparison.Ordinal) + "\".\"" + Text(macro[1]).Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+            rows.Add((Text(macro[0]), Text(macro[1]), $"CREATE MACRO {name}({string.Join(", ", List(macro[3]))}) AS {(Text(macro[2]) == "table_macro" ? "TABLE " : string.Empty)}{Text(macro[4])}"));
+        }
+
+        return Definitions(rows);
+    }
+
     /// <summary>A DuckDB <c>LIST</c> of names, as DuckDB.NET reads it.</summary>
     private static string[] List(object? value) => value switch
     {

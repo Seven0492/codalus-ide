@@ -11,7 +11,7 @@ Codalus IDE is a free, open-source (MIT) IDE for .NET on Windows, macOS and Linu
 5. [Building and running](build-and-run.md)
 6. [Debugging](debugging.md)
 7. [Web development: HTML, CSS and JavaScript, Hot Reload, Razor and Blazor, endpoints, .http files, certificates and secrets](web.md)
-8. [Data: Entity Framework Core, the Database Explorer, table data, queries and SQL projects](data.md)
+8. [Data: Entity Framework Core, the Database Explorer, table data, queries, SQL projects and schema compare](data.md)
 9. [Testing](testing.md)
 10. [Git](git.md)
 11. [Terminal and C# Interactive](terminal.md)

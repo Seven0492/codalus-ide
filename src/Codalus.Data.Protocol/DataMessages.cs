@@ -44,6 +44,127 @@ public static class DataMethods
 
     /// <summary>The databases a cloud sign-in can reach (M70c): <see cref="CloudDiscoverParams"/> → <see cref="CloudDiscoverResult"/>.</summary>
     public const string CloudDiscover = "data/cloudDiscover";
+
+    /// <summary>Two schemas compared (M70d, ADR 0133): <see cref="SchemaCompareParams"/> → <see cref="SchemaCompareResult"/>.</summary>
+    public const string SchemaCompare = "data/schemaCompare";
+}
+
+/// <summary>
+/// One side of a schema compare: a registered connection's database (<see cref="Id"/>, and <see cref="Database"/>, the
+/// connection's own when null), or a SQL Server database project (<see cref="Project"/>, the path of its
+/// <c>.sqlproj</c>, whose <c>.sql</c> files are read).
+/// </summary>
+public sealed record SchemaSide(string? Id = null, string? Database = null, string? Project = null);
+
+public sealed record SchemaCompareParams(SchemaSide Source, SchemaSide Target);
+
+/// <summary>
+/// What a compare found, as differences that bring the target to the source. <see cref="Scripted"/> is false when the
+/// engines differ or the target's engine has no script (a report only); then every difference's script is empty. A
+/// script is assembled by <see cref="SchemaScripts.Assemble"/> from the chosen differences: <see cref="Prologue"/>,
+/// their statements by phase, each followed by <see cref="Separator"/>, then <see cref="Epilogue"/>.
+/// </summary>
+public sealed record SchemaCompareResult(
+    string SourceEngine,
+    string TargetEngine,
+    string SourceName,
+    string TargetName,
+    bool Scripted,
+    SchemaDifference[] Differences,
+    string[] Warnings,
+    string Prologue = "",
+    string Separator = "\n",
+    string Epilogue = "");
+
+/// <summary>What a difference does to the target (<see cref="SchemaDifference.Change"/>).</summary>
+public static class SchemaChanges
+{
+    /// <summary>Only in the source: the script creates it.</summary>
+    public const string Create = "create";
+
+    /// <summary>Only in the target: the script drops it.</summary>
+    public const string Drop = "drop";
+
+    /// <summary>In both, but not the same: the script changes the target's.</summary>
+    public const string Change = "change";
+}
+
+/// <summary>
+/// An object that differs: its <see cref="Kind"/> (<see cref="DbObjectKinds"/>), name, <see cref="Change"/>, what
+/// differs in a table (<see cref="Details"/>), both sides' definitions (a table's as its CREATE TABLE) for a diff, and
+/// the statements that bring the target level.
+/// </summary>
+public sealed record SchemaDifference(
+    string Id,
+    string Kind,
+    string? Schema,
+    string Name,
+    string Change,
+    SchemaDetail[] Details,
+    string? SourceDefinition,
+    string? TargetDefinition,
+    SchemaStatement[] Script)
+{
+    public string QualifiedName => Schema is { Length: > 0 } schema ? schema + "." + Name : Name;
+}
+
+/// <summary>What differs in a table's part (<see cref="SchemaDetail.Part"/>).</summary>
+public static class SchemaParts
+{
+    public const string Column = "column";
+    public const string PrimaryKey = "primaryKey";
+    public const string UniqueKey = "uniqueKey";
+    public const string ForeignKey = "foreignKey";
+    public const string Index = "index";
+}
+
+/// <summary>
+/// A part of a table that differs (<see cref="Part"/>, one of <see cref="SchemaParts"/>), how (<see cref="Change"/>,
+/// one of <see cref="SchemaChanges"/>), and each side's description of it (<c>decimal(12,2) not null</c>,
+/// <c>(CustomerId) → Customers (Id)</c>), null on the side that hasn't it.
+/// </summary>
+public sealed record SchemaDetail(string Part, string Name, string Change, string? Source, string? Target);
+
+/// <summary>
+/// A statement of a difference's script, and its <see cref="Phase"/> (<see cref="SchemaPhases"/>): statements of every
+/// chosen difference run phase by phase, so a view is dropped before its table and a foreign key added after both
+/// tables exist.
+/// </summary>
+public sealed record SchemaStatement(int Phase, string Text);
+
+/// <summary>The order a script runs its statements in.</summary>
+public static class SchemaPhases
+{
+    public const int DropRoutines = 0;
+    public const int DropForeignKeys = 1;
+    public const int DropKeysAndIndexes = 2;
+    public const int DropTables = 3;
+    public const int Tables = 4;
+    public const int Keys = 5;
+    public const int Indexes = 6;
+    public const int ForeignKeys = 7;
+    public const int Routines = 8;
+}
+
+/// <summary>Turns the differences a user chose into the script that runs.</summary>
+public static class SchemaScripts
+{
+    /// <summary>
+    /// The chosen differences' statements, phase by phase and in their order within a phase, each once (two differences
+    /// can both need a foreign key dropped), between the result's prologue and epilogue.
+    /// </summary>
+    public static string Assemble(SchemaCompareResult result, IEnumerable<SchemaDifference> chosen)
+    {
+        var statements = chosen.SelectMany(d => d.Script).Select((s, i) => (s, i)).OrderBy(x => x.s.Phase).ThenBy(x => x.i).Select(x => x.s.Text)
+            .Distinct(StringComparer.Ordinal).ToList();
+        var text = new System.Text.StringBuilder(result.Prologue);
+        foreach (var statement in statements)
+        {
+            text.Append(statement).Append(result.Separator);
+        }
+
+        return text.Append(result.Epilogue).ToString();
+    }
 }
 
 /// <summary>The Azure subscriptions or AWS regions a sign-in reaches, and their databases (M70c).</summary>
@@ -401,5 +522,7 @@ public sealed record KeyCommitResult(string[] Commands, int Applied);
 [JsonSerializable(typeof(KeyValueResult))]
 [JsonSerializable(typeof(KeyCommitParams))]
 [JsonSerializable(typeof(KeyCommitResult))]
+[JsonSerializable(typeof(SchemaCompareParams))]
+[JsonSerializable(typeof(SchemaCompareResult))]
 [JsonSerializable(typeof(JsonElement))]
 public sealed partial class DataJsonContext : JsonSerializerContext;

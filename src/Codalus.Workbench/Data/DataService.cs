@@ -650,6 +650,38 @@ public sealed class DataService : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Two schemas compared (M70d, ADR 0133): each side a connection's database or a SQL Server database project. The
+    /// differences bring the target to the source, each with its statements where the target is a database of the same
+    /// engine.
+    /// </summary>
+    public async Task<SchemaCompareResult> SchemaCompareAsync(SchemaSide source, SchemaSide target, CancellationToken cancellationToken)
+    {
+        async Task ConnectSidesAsync(bool again)
+        {
+            foreach (var id in new[] { source.Id, target.Id }.OfType<string>().Distinct(StringComparer.Ordinal))
+            {
+                if (again || !_connected.ContainsKey(id))
+                {
+                    await ConnectAsync(Find(id) ?? throw new InvalidOperationException("The connection no longer exists."), cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        await ConnectSidesAsync(again: false).ConfigureAwait(false);
+        var host = await ConnectionToHostAsync(cancellationToken).ConfigureAwait(false);
+        var parameters = new SchemaCompareParams(source, target);
+        try
+        {
+            return await host.InvokeAsync(DataMethods.SchemaCompare, parameters, Json.SchemaCompareParams, Json.SchemaCompareResult, cancellationToken).ConfigureAwait(false);
+        }
+        catch (JsonRpcRemoteException ex) when (ex.Code == DataErrorCodes.UnknownConnection)
+        {
+            await ConnectSidesAsync(again: true).ConfigureAwait(false);
+            return await host.InvokeAsync(DataMethods.SchemaCompare, parameters, Json.SchemaCompareParams, Json.SchemaCompareResult, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Sends a request for a connection, connecting it first when it isn't (or when the host restarted).</summary>
     private async Task<TResult> RequestAsync<TParams, TResult>(string id, string method, TParams parameters, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TParams> parametersInfo, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResult> resultInfo, CancellationToken cancellationToken)
     {

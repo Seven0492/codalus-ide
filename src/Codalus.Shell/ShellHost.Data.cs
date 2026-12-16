@@ -882,10 +882,15 @@ public sealed partial class ShellHost
     /// A new query editor on the selected connection (or <paramref name="node"/>'s), with <paramref name="text"/>: an
     /// unsaved <c>.sql</c> file in the state folder's queries.
     /// </summary>
-    public async Task<CodeEditorDocument?> OpenQueryAsync(DbNodeViewModel? node = null, string? text = null)
+    public Task<CodeEditorDocument?> OpenQueryAsync(DbNodeViewModel? node = null, string? text = null)
     {
         node ??= DbExplorer.Selected;
-        var connection = node?.ConnectionId is { } id ? Data.Find(id) : null;
+        return OpenQueryAsync(node?.ConnectionId is { } id ? Data.Find(id) : null, node?.Database, node?.Table, text);
+    }
+
+    /// <summary>A new query editor on a connection's database, with <paramref name="text"/> (or a table's first rows).</summary>
+    public async Task<CodeEditorDocument?> OpenQueryAsync(DataConnection? connection, string? database, DbTableRef? table, string? text)
+    {
         var folder = Path.Combine(Paths.State, "queries");
         string path;
         do
@@ -894,7 +899,7 @@ public sealed partial class ShellHost
         }
         while (File.Exists(path) || Editors.Any(e => SolutionPaths.Comparer.Equals(e.Model.Path, path)));
 
-        if (text is null && node?.Table is { } table && connection is not null)
+        if (text is null && table is not null && connection is not null)
         {
             text = connection.Engine switch
             {
@@ -907,7 +912,7 @@ public sealed partial class ShellHost
 
         if (connection is not null)
         {
-            _queryConnections[path] = (connection.Id, node!.Database);
+            _queryConnections[path] = (connection.Id, database);
         }
 
         var editor = await OpenFileAsync(path, preview: false, at: null, initialContent: text ?? string.Empty).ConfigureAwait(true);

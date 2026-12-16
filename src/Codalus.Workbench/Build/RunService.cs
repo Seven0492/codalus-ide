@@ -1040,6 +1040,15 @@ public sealed class RunService : IDisposable
 
         var host = await launcher.StartAsync(new Rpc.ProcessLaunchInfo(plan.FileName, plan.SplitArguments()) { WorkingDirectory = plan.WorkingDirectory, Environment = plan.Environment, ToolTelemetryOptOut = true }, cancellationToken).ConfigureAwait(false);
         var program = new RunningProgram(key, name, host, channel, machine) { HotReload = hotReload ? new HotReloadSession(plan.WorkingDirectory) : null };
+
+        // Listed before its exit is watched: a program that ends at once (a paired machine's dotnet watch that fails)
+        // was removed by the exit's continuation before it was added, and stayed listed as running (Linux CI, run
+        // 49765413724; macOS, run 49417654063).
+        lock (_gate)
+        {
+            _running.Add(program);
+        }
+
         host.ErrorLine += line =>
         {
             channel.AppendErrorLine(line);
@@ -1079,11 +1088,6 @@ public sealed class RunService : IDisposable
             RunningChanged?.Invoke(this, EventArgs.Empty);
             program.Dispose();
         }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
-
-        lock (_gate)
-        {
-            _running.Add(program);
-        }
 
         RunningChanged?.Invoke(this, EventArgs.Empty);
         return program;

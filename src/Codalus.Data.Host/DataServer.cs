@@ -35,6 +35,7 @@ internal sealed class DataServer : IAsyncDisposable
         _connection.OnRequest(DataMethods.Connect, json.ConnectParams, json.ConnectResult, (p, ct) => Guard(() => ConnectAsync(p, ct)));
         _connection.OnRequest(DataMethods.Disconnect, json.ConnectionIdParams, json.DataEmpty, (p, _) => Guard(() => DisconnectAsync(p.Id)));
         _connection.OnRequest(DataMethods.Test, json.TestParams, json.TestResult, (p, ct) => Task.Run(() => TestAsync(p, ct), ct));
+        _connection.OnRequest(DataMethods.SchemaCompare, json.SchemaCompareParams, json.SchemaCompareResult, (p, ct) => Guard(() => SchemaCompareAsync(p, ct)));
         _connection.OnRequest(DataMethods.CloudDiscover, json.CloudDiscoverParams, json.CloudDiscoverResult, (p, ct) => Guard(() => Cloud.CloudDiscovery.DiscoverAsync(p.SignIn, ct)));
         _connection.OnRequest(DataMethods.Databases, json.ConnectionIdParams, json.DatabasesResult, (p, ct) => Guard(() => WithConnectionAsync(p.Id, null, (e, c) => e.DatabasesAsync(c, ct), ct)));
         _connection.OnRequest(DataMethods.Schema, json.SchemaParams, json.SchemaResult, (p, ct) => Guard(() => WithConnectionAsync(p.Id, p.Database, (e, c) => e.SchemaAsync(c, ct), ct)));
@@ -91,6 +92,36 @@ internal sealed class DataServer : IAsyncDisposable
     internal static bool IsCloudError(Exception ex) =>
         ex is Amazon.Runtime.AmazonClientException or Amazon.Runtime.AmazonServiceException or Azure.Identity.AuthenticationFailedException
             or Azure.RequestFailedException or Microsoft.Azure.Cosmos.CosmosException or HttpRequestException;
+
+    // ------------------------------------------------------------------ schema compare
+
+    /// <summary>Both sides read, then compared (M70d, ADR 0133): a script only where the target is a database.</summary>
+    private async Task<SchemaCompareResult> SchemaCompareAsync(SchemaCompareParams parameters, CancellationToken cancellationToken)
+    {
+        var source = await SnapshotAsync(parameters.Source, cancellationToken).ConfigureAwait(false);
+        var target = await SnapshotAsync(parameters.Target, cancellationToken).ConfigureAwait(false);
+        return Schema.SchemaComparer.Compare(source, target, targetIsDatabase: parameters.Target.Project is null);
+    }
+
+    private async Task<Schema.SchemaSnapshot> SnapshotAsync(SchemaSide side, CancellationToken cancellationToken)
+    {
+        if (side.Project is { } project)
+        {
+            return await Schema.SqlProject.ReadAsync(project, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (side.Id is not { } id)
+        {
+            throw new ArgumentException("A side of a schema compare is a connection or a database project.");
+        }
+
+        return await WithConnectionAsync(id, side.Database, async (engine, connection) =>
+        {
+            var schema = await engine.SchemaAsync(connection, cancellationToken).ConfigureAwait(false);
+            var definitions = await engine.DefinitionsAsync(connection, cancellationToken).ConfigureAwait(false);
+            return new Schema.SchemaSnapshot(engine.Id, schema.Database ?? connection.Database, schema.DefaultSchema, schema.Objects, definitions, []);
+        }, cancellationToken).ConfigureAwait(false);
+    }
 
     // ------------------------------------------------------------------ connections
 
@@ -402,6 +433,7 @@ internal sealed class DataServer : IAsyncDisposable
             }
             else
             {
+                var inTransaction = engine.InTransaction(session.Connection);
                 foreach (var batch in engine.Batches(parameters.Text))
                 {
                     await using var command = session.Connection.CreateCommand();
@@ -420,6 +452,7 @@ internal sealed class DataServer : IAsyncDisposable
 
                         if (engine is not SqlServerEngine)
                         {
+                            await engine.AfterFailureAsync(session.Connection, inTransaction).ConfigureAwait(false);
                             break;
                         }
                     }

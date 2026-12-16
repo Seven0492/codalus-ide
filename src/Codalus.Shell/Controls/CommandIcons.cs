@@ -628,6 +628,7 @@ public static class CommandIcons
         ["data.explorer"] = new("database"),
         ["data.addConnection"] = new("link-add"),
         ["data.newQuery"] = new("file-add"),
+        ["data.compareSchemas"] = new("compare"),
         ["tools.templates"] = new("templates"),
         ["tools.externalTools"] = new("tools"),
         ["workbench.openPluginsFolder"] = new("extensions"),
