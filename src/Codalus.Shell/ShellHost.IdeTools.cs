@@ -1030,7 +1030,8 @@ public sealed partial class ShellHost
         }.Where(t => t is not null)));
 
         // Discovery fills the tree a project at a time: wait (a minute at most) for the tests asked for to appear.
-        var deadline = DateTime.UtcNow.AddSeconds(60);
+        var asked = DateTime.UtcNow;
+        var deadline = asked.AddSeconds(60);
         while (true)
         {
             var found = Tests.Read(r => r.SelectMany(n => n.Leaves())
@@ -1047,7 +1048,11 @@ public sealed partial class ShellHost
 
         if (keys is { Count: 0 })
         {
-            return IdeToolResult.Error("No test matches. get_test_results lists the tests the IDE knows.");
+            // Says what the IDE knew, so an agent (and a failed test, run 49788342564) can tell no tests from tests not read yet.
+            var known = Tests.Read(r => (Tests: r.Sum(n => n.Leaves().Count()), Roots: r.Count));
+            var csharp = Languages.Status(CSharpLanguageId)?.State ?? "not started";
+            return IdeToolResult.Error(string.Create(CultureInfo.InvariantCulture,
+                $"No test matches after {(DateTime.UtcNow - asked).TotalSeconds:0} s: the IDE knows {known.Tests} test(s) under {known.Roots} node(s), and the C# service is {csharp}. get_test_results lists the tests the IDE knows."));
         }
 
         var started = DateTimeOffset.Now;

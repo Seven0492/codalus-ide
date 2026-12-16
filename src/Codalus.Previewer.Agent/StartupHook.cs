@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -94,12 +95,39 @@ internal static class StartupHook
         return others.Count == 0 ? null : string.Join(Path.PathSeparator.ToString(), others);
     }
 
+    /// <summary>
+    /// A connection to the IDE's loopback port. On macOS a signal can interrupt <c>connect()</c> (EINTR, frequent in a
+    /// debugged app); .NET's retry of the call then finds the socket connected (EISCONN) or connecting (EALREADY) and
+    /// throws, though the connection was made, so the agent never said hello (macOS CI, run 49778021747: "Socket is
+    /// already connected"). A fresh socket connects again; the IDE drops the first, which never says hello.
+    /// </summary>
+    internal static TcpClient Connect(int port)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var client = new TcpClient(AddressFamily.InterNetwork);
+            try
+            {
+                client.Connect(IPAddress.Loopback, port);
+                return client;
+            }
+            catch (SocketException ex) when (attempt < 5 && ex.SocketErrorCode is SocketError.IsConnected or SocketError.AlreadyInProgress or SocketError.Interrupted)
+            {
+                client.Dispose();
+            }
+            catch
+            {
+                client.Dispose();
+                throw;
+            }
+        }
+    }
+
     private static void Run(int port, string token, bool live)
     {
         try
         {
-            using var client = new TcpClient();
-            client.Connect("127.0.0.1", port);
+            using var client = Connect(port);
             client.NoDelay = true;
             using var stream = client.GetStream();
             using var reader = new StreamReader(stream, new UTF8Encoding(false));

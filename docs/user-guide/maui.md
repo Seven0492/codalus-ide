@@ -203,6 +203,18 @@ Select an archive, choose a **channel**, choose how it's signed, then click **Di
 
 Pages in a plain class library work too: MAUI's packages have `net10.0` versions, so a library of pages and view models loads and builds without the workloads.
 
+## The MAUI XAML Previewer
+
+View → Other Windows → XAML Previewer, or `Shift+F7` in a MAUI `.xaml` editor, shows the page or view as you type, on Windows, macOS and Linux, without the MAUI workloads:
+- **It's drawn, not native.** The previewer draws MAUI's controls with Avalonia's MAUI backend (Avalonia.Controls.Maui), so a page looks as it does on every platform at once, not as Android's, iOS's or Windows' own controls draw it. Sizes, layout, colors, styles and text are MAUI's; fonts, a control's own look and platform effects can differ from the device.
+- **What it loads:** your XAML with MAUI's loader in design mode, so `d:` properties apply (`d:Text`, `d:BackgroundColor`), and your app's `App.xaml`, with the dictionaries it merges, gives every preview its colors and styles. A page in a class library with a plain target framework (`net10.0`) builds the library first and uses its types: your controls, converters and the page's own class, whose event handlers are found but never run (its constructor doesn't run either). A page in the app project itself isn't built for the preview (the app's targets are a device's): it shows with MAUI's types and those of the libraries the app references.
+- **Its size** is a phone's, 390 × 844, unless the root sets `d:DesignWidth` and `d:DesignHeight` (`xmlns:d="http://schemas.microsoft.com/dotnet/2021/maui/design"`).
+- **Zoom**, **render scale** and **theme** are on its toolbar; Light and Dark switch MAUI's app theme, so `AppThemeBinding` follows.
+- **Click** an element in the preview to select its tag in the XAML, and the caret's element is outlined in the preview, as for [Avalonia](avalonia.md#the-xaml-previewer). Items of a `CollectionView` and parts of a control template select the view that has them.
+- A XAML error (an unknown property, a value MAUI can't convert, malformed XML) shows with its line above the last good frame. What only the built app has, a type of your own when nothing was built or an event handler the class doesn't have, is skipped and written to the XAML Previewer's output instead.
+
+The previewer runs your library's code, so it works only in folders you trust.
+
 ## New MAUI projects
 
 With the MAUI workload installed, File → New Project lists **.NET MAUI App**, **.NET MAUI Blazor Hybrid App** and **.NET MAUI Class Library** (the **Mobile** project type filter shows them).
@@ -213,7 +225,7 @@ With the MAUI workload installed, File → New Project lists **.NET MAUI App**, 
 - On a [paired machine](#paired-machines): Hot Reload and Edit and Continue while debugging (Start with Hot Reload applies edits there), the Device Log, the Archive Manager and the Android and iOS tools; a remote Windows machine; and an emulator started there keeps running only while Codalus IDE is connected.
 - [Step Back](debugging.md#step-back) in Android, iOS and Mac Catalyst apps: only programs the debugger starts on this machine are recorded.
 - [Library code](debugging.md#library-code) without its source in Android and iOS apps (embedded sources, Source Link and decompiled modules are for programs on this machine).
-- A XAML previewer and XAML Hot Reload for MAUI: no open-source ones exist.
+- XAML Hot Reload for MAUI apps. The XAML Previewer draws with Avalonia's MAUI backend, not each platform's own controls, and doesn't load an app project's own types (move pages and controls to a class library to preview them with your types).
 - Changing an emulator's device profile after it's created (create a new one), and the log of a physical iPhone or iPad.
 - Running the Windows target from Linux and macOS (through a Windows machine), and breakpoints in a packaged Windows app's start-up code.
 - Uploading to the stores from the IDE, notarizing a Developer ID app, signing an app's extensions with their own profiles, and timestamping a Windows signature.
