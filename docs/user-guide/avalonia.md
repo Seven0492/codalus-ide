@@ -54,7 +54,7 @@ Run or debug an Avalonia app (`Ctrl+F5` or `F5`) and open Debug → Windows → 
 
 **Break When Value Changes**, on a property's context menu, stops the debugged app when it changes, and **Styles** says why each style applies or doesn't: see [XAML breakpoints](#xaml-breakpoints) and [Why a style applies](#why-a-style-applies-or-doesnt).
 
-How it works: running or debugging an Avalonia app loads a small agent into it (a .NET startup hook, `DOTNET_STARTUP_HOOKS`). It connects only to this IDE, on this machine. Your app needs no package or code for it. To turn it off, set **Live Visual Tree for Avalonia, MAUI and WPF apps** off (Settings → Debugging, `debug.liveVisualTree`); XAML Hot Reload and failed bindings, below, go with it. A window without an adorner layer (a custom window without `AdornerDecorator`) shows no highlight, but its tree and properties still work.
+How it works: running or debugging an Avalonia app loads a small agent into it (a .NET startup hook, `DOTNET_STARTUP_HOOKS`). It connects only to this IDE, on this machine. Your app needs no package or code for it. To turn it off, set **Live Visual Tree for running apps** off (Settings → Debugging, `debug.liveVisualTree`); XAML Hot Reload and failed bindings, below, go with it. A window without an adorner layer (a custom window without `AdornerDecorator`) shows no highlight, but its tree and properties still work.
 
 ## XAML Hot Reload
 

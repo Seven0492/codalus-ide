@@ -30,7 +30,7 @@ Codalus IDE is a free, open-source (MIT) IDE for .NET on Windows, macOS and Linu
 24. [Godot games: making, opening, running and debugging games in C# and GDScript, Run Current Scene, finding Godot, the companion files, `res://` paths after a rename, Godot's external editor, and C# checked against your scenes](godot.md)
 25. [GDScript: Godot projects' scripts with Godot's errors and warnings, completion, Quick Info, navigation, rename and formatting, and the Godot 4.8 class reference](gdscript.md)
 26. [WCF: Add Service Reference with dotnet-svcutil, CoreWCF services, the WCF Test Client, and system.serviceModel in configuration files](wcf.md)
-27. [WPF, Windows Forms and WinUI 3: opening and building them on every OS, running, debugging and testing on Windows, WPF and WinUI XAML editing, packaged apps, new projects and items](windows-desktop.md)
+27. [WPF, Windows Forms and WinUI 3: opening and building them on every OS, running, debugging and testing on Windows, WPF and WinUI XAML editing, the Live Visual Tree, packaged apps, new projects and items](windows-desktop.md)
 28. [.NET Framework: SDK-style and non-SDK-style projects on every OS, packages.config, the reference assemblies, Convert to SDK-style, running, debugging and tests on Windows](net-framework.md)
 29. [Compatibility: what 1.x keeps stable, from settings and the command line to profiles, layouts and Settings Sync](compatibility.md)
 30. [Plugin API reference: every type and member of the plugin API](plugin-api.md)
