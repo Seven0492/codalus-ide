@@ -331,6 +331,7 @@ public sealed partial class ShellHost
                 _profiling = null;
                 Interlocked.CompareExchange(ref _profiledProgram, null, program);
                 Workbench.Context.Set("profilerCollecting", false);
+                FollowRequests();
             }
 
             return session;
@@ -346,6 +347,7 @@ public sealed partial class ShellHost
         _profiling = run;
         _profiledProgram = program;
         Workbench.Context.Set("profilerCollecting", true);
+        FollowRequests();
         if (port is not null)
         {
             StatusBar.ShowMessage(Localizer.Format("msg.profiling.attachedToComposeService", "Profiling the compose service {0}, attached while it runs: its start-up isn't in the profile.", target), TimeSpan.FromSeconds(8));

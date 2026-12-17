@@ -19,6 +19,7 @@ internal sealed class DiagnosticsServer : IAsyncDisposable
     private readonly JsonRpcConnection _connection;
     private readonly TaskCompletionSource _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentDictionary<string, CounterSession> _counters = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, RequestSession> _requests = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, TraceRecording> _recordings = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, OpenedTrace> _traces = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, HeapGraph> _snapshots = new(StringComparer.Ordinal);
@@ -52,6 +53,8 @@ internal sealed class DiagnosticsServer : IAsyncDisposable
         }));
         _connection.OnRequest(DiagnosticsMethods.CountersStart, json.CountersStartParams, json.SessionStartResult, (p, ct) => Guard(() => StartCountersAsync(p, ct)));
         _connection.OnRequest(DiagnosticsMethods.CountersStop, json.SessionParams, json.DiagnosticsEmpty, (p, ct) => Guard(() => StopCountersAsync(p.Session, ct)));
+        _connection.OnRequest(DiagnosticsMethods.RequestsStart, json.RequestsStartParams, json.SessionStartResult, (p, ct) => Guard(() => StartRequestsAsync(p, ct)));
+        _connection.OnRequest(DiagnosticsMethods.RequestsStop, json.SessionParams, json.DiagnosticsEmpty, (p, ct) => Guard(() => StopRequestsAsync(p.Session, ct)));
         _connection.OnRequest(DiagnosticsMethods.TraceStart, json.TraceStartParams, json.SessionStartResult, (p, ct) => Guard(() => StartTraceAsync(p, ct)));
         _connection.OnRequest(DiagnosticsMethods.TraceStop, json.SessionParams, json.TraceStopResult, (p, ct) => Guard(() => StopTraceAsync(p.Session, ct)));
         _connection.OnRequest(DiagnosticsMethods.TraceOpen, json.TraceOpenParams, json.TraceSummary, (p, ct) => Guard(() => OpenTraceAsync(p.Path, ct)));
@@ -276,6 +279,44 @@ internal sealed class DiagnosticsServer : IAsyncDisposable
         return new DiagnosticsEmpty();
     }
 
+    // ------------------------------------------------------------------ requests (M73)
+
+    private async Task<SessionStartResult> StartRequestsAsync(RequestsStartParams parameters, CancellationToken cancellationToken)
+    {
+        await StopRequestsAsync(parameters.Session, cancellationToken).ConfigureAwait(false);
+        var json = Json;
+        var session = new RequestSession(
+            parameters,
+            update => _connection.NotifyAsync(DiagnosticsMethods.RequestsUpdate, update, json.RequestsUpdate, CancellationToken.None),
+            async error =>
+            {
+                _requests.TryRemove(new KeyValuePair<string, RequestSession>(parameters.Session, null!));
+                await NotifyEndedAsync(parameters.Session, error).ConfigureAwait(false);
+            });
+        var name = await session.StartAsync(cancellationToken).ConfigureAwait(false);
+        _requests[parameters.Session] = session;
+        return new SessionStartResult(name);
+    }
+
+    private async Task<DiagnosticsEmpty> StopRequestsAsync(string id, CancellationToken cancellationToken)
+    {
+        if (_requests.TryRemove(id, out var session))
+        {
+            try
+            {
+                await session.StopAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // A process held by a debugger answers later; the session is forgotten either way.
+            }
+
+            await session.DisposeAsync().ConfigureAwait(false);
+        }
+
+        return new DiagnosticsEmpty();
+    }
+
     private async Task NotifyEndedAsync(string session, string? error)
     {
         try
@@ -375,6 +416,11 @@ internal sealed class DiagnosticsServer : IAsyncDisposable
             await session.DisposeAsync().ConfigureAwait(false);
         }
 
+        foreach (var session in _requests.Values)
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+        }
+
         foreach (var recording in _recordings.Values)
         {
             await recording.DisposeAsync().ConfigureAwait(false);
@@ -386,6 +432,7 @@ internal sealed class DiagnosticsServer : IAsyncDisposable
         }
 
         _counters.Clear();
+        _requests.Clear();
         _recordings.Clear();
         _traces.Clear();
         _snapshots.Clear();

@@ -222,6 +222,7 @@ public sealed partial class ShellHost : IAsyncDisposable
         InitializePluginViewDocuments();
         WireEditorToLayout();
         WireWinFormsDesigner();
+        InitializeRequests();
 
         BuiltIns.RegisterCommands(this);
         BuiltIns.RegisterSolutionCommands(this);
@@ -746,6 +747,7 @@ public sealed partial class ShellHost : IAsyncDisposable
             AspireViewModel.ToolWindowId => AspireWindow,
             DiagnosticToolsViewModel.ToolWindowId => DiagnosticTools,
             CountersViewModel.ToolWindowId => CountersWindow,
+            RequestsViewModel.ToolWindowId => Requests,
             BenchmarksViewModel.ToolWindowId => BenchmarksWindow,
             XamlPreviewViewModel.ToolWindowId => XamlPreview,
             ToolboxViewModel.ToolWindowId => Toolbox,

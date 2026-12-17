@@ -36,6 +36,14 @@
 | `diag/runtimeEvents` | notification (host → shell) | `{session, events: [{at, kind (gc \| exception), text, generation?, durationMilliseconds?, type?}]}` | A GC when it ends, with its generation, reason and duration; an exception with its type and message. |
 | `diag/sessionEnded` | notification (host → shell) | `{session, error?}` | The process exited (no error), or the session failed. Also sent for a CPU recording whose process exited before it was stopped. |
 
+### Requests (M73, ADR 0137)
+
+| Method | Params | Result | Notes |
+|---|---|---|---|
+| `diag/requests/start` | `{session, processId, diagnosticPort?}` | `{processName}` | An EventPipe session on an ASP.NET Core app: the `Microsoft-Diagnostics-DiagnosticSource` bridge (ASP.NET Core's `HttpRequestIn` start and stop and unhandled exceptions, EF Core's and SqlClient's command events, the `ActivitySource`s' stops), `Microsoft-Extensions-Logging`'s formatted messages of EF Core's `Database.Command` category (event 20101, its parameters), and `Microsoft.AspNetCore.Hosting`'s counters every second, whose events make the runtime's batches arrive while the app is quiet. |
+| `diag/requests/stop` | `{session}` | `{}` | |
+| `diag/requests/update` | notification (host → shell) | `{session, requests: [{id, startedAt, method, path, query?, status?, durationMilliseconds, commands: [{offsetMilliseconds, durationMilliseconds?, text, database?, source, reads?, rowsAffected?, error?, parameters?: [{name, value?, details?}]}], spans: [{offsetMilliseconds, durationMilliseconds, name, source?, kind?, status?, tags?}], exceptions: [text]}]}` | Requests that ended, the oldest first, every 200 ms at most, 100 ms after their end (late commands and spans join them). A command belongs to the request whose trace it ran in. `reads`: the reader's `Read()` calls, the last (false) one included. A span with `db.query.text` or `db.statement` is a command (`source`: its `ActivitySource`), unless an EF Core or SqlClient command of the same text started with it. A parameter's `value` is null when the app didn't log it. The session ends with `diag/sessionEnded`. |
+
 ## CPU traces
 
 | Method | Params | Result | Notes |
