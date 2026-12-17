@@ -1,4 +1,5 @@
 using Codalus.Platform;
+using Codalus.Tests;
 using Codalus.Workbench.Mobile;
 using Codalus.Workbench.Remote;
 
@@ -39,16 +40,16 @@ public sealed class PairedMachinesTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>
+    /// Through <see cref="StandInScript"/>: written with <c>File.WriteAllText</c>, a process another test started could
+    /// hold the stand-in open for writing from its fork to its exec, so Linux refused to run it ("Text file busy"), the
+    /// server's <c>adb devices</c> didn't start and the paired machine listed no phone (Linux others, PR #769's run
+    /// 49947640130, docs/ci-flakes.md).
+    /// </summary>
     private static void Script(string path, string body)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, "#!/bin/sh\n" + body.ReplaceLineEndings("\n"));
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        StandInScript.Write(path, "#!/bin/sh\n" + body.ReplaceLineEndings("\n"));
     }
 
     /// <summary>The stand-in Mac: the local server with this test's home, SDK and tools.</summary>
