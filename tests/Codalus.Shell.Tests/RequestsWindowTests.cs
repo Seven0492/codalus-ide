@@ -173,6 +173,41 @@ public sealed class RequestsWindowTests
     }
 
     [AvaloniaFact]
+    public async Task Compose_services_aspire_resources_and_dotnet_watch_apps_are_targets_of_their_own()
+    {
+        // M73b: a compose service is reached through the diagnostic port its runtime connects to, the others by their id.
+        await using var f = ShellFixture.Create();
+        var vm = new RequestsViewModel(new DiagnosticsService(() => null), () => new RequestThresholds(), _ => null);
+        var socket = Path.Combine(Path.GetTempPath(), "codalus-diag", "web.sock");
+        var compose = new RequestTarget("web", 0, "/src/Web/Web.csproj", RequestTarget.Compose, null, socket);
+        var watch = new RequestTarget("App", 300, "/src/App/App.csproj", RequestTarget.Watch, null);
+        var aspire = new RequestTarget("api", 400, "/src/Api/Api.csproj", RequestTarget.Aspire, null);
+        Assert.Equal("web (compose service)", compose.Title);
+        Assert.Equal("App (dotnet watch, 300)", watch.Title);
+        Assert.Equal("api (Aspire resource, 400)", aspire.Title);
+        Assert.Equal(socket, compose.Key);
+        Assert.Equal(new DiagnosticsTarget(0, socket), compose.Diagnostics);
+        Assert.Equal(DiagnosticsTarget.Process(300), watch.Diagnostics);
+
+        vm.SetTargets([compose]);
+        Assert.Same(compose, vm.Target);
+
+        // Newer apps start: the window keeps following the service (by its port, not its id, which is 0).
+        vm.SetTargets([watch, aspire, compose with { Address = "http://localhost:8080" }]);
+        Assert.Equal(socket, vm.Target!.Port);
+        Assert.Equal("http://localhost:8080", vm.Target.Address);
+
+        // dotnet watch restarts the app (a rude edit): the new process is followed.
+        vm.Target = watch;
+        vm.SetTargets([watch with { ProcessId = 301 }, aspire]);
+        Assert.Equal(301, vm.Target!.ProcessId);
+        Assert.Equal(RequestTarget.Watch, vm.Target.Kind);
+
+        vm.SetTargets([]);
+        Assert.Null(vm.Target);
+    }
+
+    [AvaloniaFact]
     public async Task An_agent_reads_the_requests_of_the_app_run_from_the_ide()
     {
         await using var f = ShellFixture.Create();

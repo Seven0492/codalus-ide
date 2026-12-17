@@ -5,6 +5,7 @@ using Codalus.LanguageServices.Protocol;
 using Codalus.Shell.Infrastructure;
 using Codalus.Shell.ViewModels;
 using Codalus.Workbench.Ai.Ide;
+using Codalus.Workbench.Build;
 using Codalus.Workbench.Diagnostics;
 using Codalus.Workbench.Localization;
 
@@ -29,7 +30,11 @@ public sealed partial class ShellHost
             OpenCommand = text => OpenQueryAsync(null, text),
             CopyText = text => CopyTextAsync(text),
         };
-        Runs.RunningChanged += (_, _) => Ui.Post(FollowRequests);
+        Runs.RunningChanged += (_, _) => Ui.Post(() =>
+        {
+            WatchRequestTargets();
+            FollowRequests();
+        });
         Debugger.ProcessesChanged += (_, _) => Ui.Post(FollowRequests);
         Workbench.Settings.Changed += (_, e) =>
         {
@@ -59,7 +64,7 @@ public sealed partial class ShellHost
         FollowRequests();
     }
 
-    /// <summary>While the Requests window is open, the apps it can follow: debugged, profiled, run; the newest first.</summary>
+    /// <summary>While the Requests window is open, the apps it can follow: debugged, profiled, compose services, run; the newest first.</summary>
     private void FollowRequests()
     {
         if (Layout is null || !Layout.IsVisible(RequestsViewModel.ToolWindowId))
@@ -75,7 +80,7 @@ public sealed partial class ShellHost
         var targets = new List<RequestTarget>();
         void Add(RequestTarget target)
         {
-            if (target.ProcessId > 0 && targets.All(t => t.ProcessId != target.ProcessId))
+            if ((target.Port is not null || target.ProcessId > 0) && targets.All(t => t.Key != target.Key))
             {
                 targets.Add(target);
             }
@@ -94,15 +99,55 @@ public sealed partial class ShellHost
             Add(new RequestTarget(profiling.Target, profiling.ProcessId, _profiledProgram?.Project, RequestTarget.Profiled, AddressOf(_profiledProgram?.Project)));
         }
 
-        // TODO(issue): programs under dotnet watch (the process is the watcher), compose services, Aspire resources
-        // and programs on another machine (M73b).
-        foreach (var program in Runs.Running.Where(p => !p.HasExited && p.HotReload is null && p.Machine is null).Reverse())
+        // A compose app's .NET services in fast mode, through the diagnostic port each runtime connects to (Linux only:
+        // ComposeFastService.DiagnosticsSocket), whether the debugger started them or not.
+        if (_compose is { } compose)
         {
-            Add(new RequestTarget(program.Name, program.ProcessId, program.Project, RequestTarget.Run, AddressOf(program.Project)));
+            foreach (var service in compose.Services.Where(s => s.DiagnosticsSocket is not null))
+            {
+                Add(new RequestTarget(service.Service.Service, 0, service.Service.Project, RequestTarget.Compose, null, service.DiagnosticsSocket));
+            }
+        }
+
+        // TODO(issue): programs on another machine (codalus-server), and compose services where the engine can't share
+        // a Unix socket with this machine (macOS, Windows, an engine in WSL).
+        var aspire = _aspire?.Programs.Values.ToHashSet() ?? [];
+        foreach (var program in Runs.Running.Where(p => !p.HasExited && p.Machine is null).Reverse())
+        {
+            if (program.HotReload is { } watch)
+            {
+                // The process is dotnet watch: the app is the one its agent says it loaded into (SDK 11 on).
+                if (watch is { IsAppRunning: true, AppProcessId: { } app })
+                {
+                    Add(new RequestTarget(program.Name, app, program.Project, RequestTarget.Watch, AddressOf(program.Project)));
+                }
+
+                continue;
+            }
+
+            Add(new RequestTarget(program.Name, program.ProcessId, program.Project, aspire.Contains(program) ? RequestTarget.Aspire : RequestTarget.Run, AddressOf(program.Project)));
         }
 
         return targets;
     }
+
+    /// <summary>Follows the apps <c>dotnet watch</c> starts and ends, which <see cref="RunService.RunningChanged"/> doesn't report.</summary>
+    private void WatchRequestTargets()
+    {
+        foreach (var program in Runs.Running)
+        {
+            if (program.HotReload is { } session && _requestWatchSessions.Add(session))
+            {
+                session.AppStarted += _ => Ui.Post(FollowRequests);
+                session.AppEnded += () => Ui.Post(FollowRequests);
+                session.RestartAnnounced += () => Ui.Post(FollowRequests);
+            }
+        }
+
+        _requestWatchSessions.RemoveWhere(s => !Runs.Running.Any(p => p.HotReload == s));
+    }
+
+    private readonly HashSet<HotReloadSession> _requestWatchSessions = [];
 
     /// <summary>The address the project's running program listens on, when it said so.</summary>
     private string? AddressOf(string? project) =>

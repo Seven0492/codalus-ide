@@ -9,20 +9,40 @@ using Codalus.Workbench.Localization;
 
 namespace Codalus.Shell.ViewModels;
 
-/// <summary>An app the Requests window can follow: one run, debugged or profiled from the IDE (M73).</summary>
-public sealed record RequestTarget(string Name, int ProcessId, string? Project, string Kind, string? Address)
+/// <summary>
+/// An app the Requests window can follow: one run, debugged or profiled from the IDE (M73), a program <c>dotnet watch</c>
+/// started, an Aspire resource, or a compose service (M73b). A compose service is reached through the diagnostic port its
+/// runtime connects to (<see cref="Port"/>), the others by their process id.
+/// </summary>
+public sealed record RequestTarget(string Name, int ProcessId, string? Project, string Kind, string? Address, string? Port = null)
 {
     public const string Debugged = "debugged";
     public const string Run = "run";
     public const string Profiled = "profiled";
+    public const string Watch = "watch";
+    public const string Aspire = "aspire";
+    public const string Compose = "compose";
 
-    /// <summary>"Contoso.Web (debugged, 1234)".</summary>
-    public string Title => Localizer.Format("msg.requests.target", "{0} ({1}, {2})", Name, Kind switch
+    /// <summary>What tells two targets apart across refreshes: the diagnostic port, or the process id.</summary>
+    public string Key => Port ?? ProcessId.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>"Contoso.Web (debugged, 1234)", or "web (compose service)" for a target reached through its port.</summary>
+    public string Title => Port is null
+        ? Localizer.Format("msg.requests.target", "{0} ({1}, {2})", Name, KindText, ProcessId.ToString(CultureInfo.CurrentCulture))
+        : Localizer.Format("msg.requests.targetOnPort", "{0} ({1})", Name, KindText);
+
+    private string KindText => Kind switch
     {
         Debugged => Localizer.Get("msg.requests.debugged", "debugged"),
         Profiled => Localizer.Get("msg.requests.profiled", "profiled"),
+        Watch => Localizer.Get("msg.requests.watch", "dotnet watch"),
+        Aspire => Localizer.Get("msg.requests.aspire", "Aspire resource"),
+        Compose => Localizer.Get("msg.requests.compose", "compose service"),
         _ => Localizer.Get("msg.requests.run", "run"),
-    }, ProcessId.ToString(CultureInfo.CurrentCulture));
+    };
+
+    /// <summary>Where the diagnostics host reaches the app.</summary>
+    public DiagnosticsTarget Diagnostics => Port is { } port ? DiagnosticsTarget.Socket(port) : DiagnosticsTarget.Process(ProcessId);
 
     public override string ToString() => Title;
 }
@@ -254,7 +274,7 @@ public sealed class RequestsViewModel : ObservableObject, IDisposable
             // The picker clears its choice while SetTargets refills the list: that isn't the user's.
             if (!_updating && value != _target && (value is null || Targets.Contains(value)))
             {
-                var other = value?.ProcessId != _target?.ProcessId;
+                var other = value?.Key != _target?.Key;
                 _target = value;
                 OnPropertyChanged();
                 if (other)
@@ -362,7 +382,7 @@ public sealed class RequestsViewModel : ObservableObject, IDisposable
     /// </summary>
     public void SetTargets(IReadOnlyList<RequestTarget> targets)
     {
-        var keep = _target is { } current ? targets.FirstOrDefault(t => t.ProcessId == current.ProcessId) : null;
+        var keep = _target is { } current ? targets.FirstOrDefault(t => t.Key == current.Key) : null;
         _updating = true;
         try
         {
@@ -379,7 +399,7 @@ public sealed class RequestsViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(HasChoice));
         var next = keep ?? (targets.Count > 0 ? targets[0] : null);
-        var other = next?.ProcessId != _target?.ProcessId;
+        var other = next?.Key != _target?.Key;
         _target = next;
         OnPropertyChanged(nameof(Target));
         if (other)
@@ -421,7 +441,7 @@ public sealed class RequestsViewModel : ObservableObject, IDisposable
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            var monitor = await _service.StartRequestsAsync(DiagnosticsTarget.Process(target.ProcessId), timeout.Token).ConfigureAwait(true);
+            var monitor = await _service.StartRequestsAsync(target.Diagnostics, timeout.Token).ConfigureAwait(true);
             if (generation != _generation)
             {
                 await monitor.StopAsync(CancellationToken.None).ConfigureAwait(true);

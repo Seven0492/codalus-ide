@@ -37,7 +37,7 @@ public sealed class RequestsAppFixture : IAsyncLifetime
     }
 
     /// <summary>Starts the app on a free port; returns it with its address once it says it started.</summary>
-    public async Task<(Process Process, Uri Address)> StartAsync()
+    public async Task<(Process Process, Uri Address)> StartAsync(IReadOnlyDictionary<string, string>? environment = null)
     {
         var start = new ProcessStartInfo("dotnet", [Dll, "--urls", "http://127.0.0.1:0"])
         {
@@ -45,6 +45,11 @@ public sealed class RequestsAppFixture : IAsyncLifetime
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+        foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+        {
+            start.Environment[name] = value;
+        }
+
         var process = Process.Start(start)!;
         while (await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60)) is { } line)
         {
@@ -188,6 +193,47 @@ public sealed class AppRequestsTests(RequestsAppFixture fixture) : IClassFixture
             ProcessTree.Kill(app);
             await app.WaitForExitAsync(TestContext.Current.CancellationToken);
             app.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// M73b: an app whose runtime connects to a diagnostic port's socket (a compose service in fast mode, ADR 0102) is
+    /// followed through that socket, as the Requests window follows a compose service.
+    /// </summary>
+    [Fact]
+    public async Task Requests_arrive_through_the_diagnostic_port_socket_the_runtime_connects_to()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A diagnostic port's socket is a Linux and macOS target (M63b).");
+        var folder = Path.Combine(Path.GetTempPath(), "codalus-req-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(folder);
+        var socket = Path.Combine(folder, "web.sock");
+        var (app, address) = await fixture.StartAsync(new Dictionary<string, string> { ["DOTNET_DiagnosticPorts"] = socket + ",connect,nosuspend" });
+        try
+        {
+            var monitor = await _diagnostics.StartRequestsAsync(DiagnosticsTarget.Socket(socket), Timeout());
+            Assert.Equal("web", monitor.ProcessName); // the socket's name: the service's
+            var received = new ConcurrentQueue<AppRequest>();
+            monitor.Received += (_, requests) =>
+            {
+                foreach (var request in requests)
+                {
+                    received.Enqueue(request);
+                }
+            };
+            using var http = new HttpClient { BaseAddress = address };
+            await WaitAsync(async () =>
+            {
+                await http.GetAsync("/orders/2", Timeout());
+                return received.Any(r => r.Path == "/orders/2" && r.Commands.Count > 0);
+            });
+            await monitor.StopAsync(Timeout());
+        }
+        finally
+        {
+            ProcessTree.Kill(app);
+            await app.WaitForExitAsync(TestContext.Current.CancellationToken);
+            app.Dispose();
+            Directory.Delete(folder, recursive: true);
         }
     }
 
