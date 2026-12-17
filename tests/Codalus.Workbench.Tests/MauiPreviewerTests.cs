@@ -105,6 +105,28 @@ public sealed class MauiPreviewerTests(MauiFixture maui, ITestOutputHelper outpu
         return result;
     }
 
+    /// <summary>
+    /// Waits for the previewer's line that names <paramref name="text"/> and returns the output before it. The line is
+    /// on the previewer's stderr, read apart from the answer on its socket, so it can come in after the answer (macOS
+    /// CI, PR #768's run 49923403572); its lines come in order, so the output before it is all the earlier loads said.
+    /// </summary>
+    private static async Task<string> OutputBeforeAsync(PreviewerSession session, string text)
+    {
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            var output = session.RecentOutput;
+            var at = output.IndexOf(text, StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                return output[..at];
+            }
+
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10), $"No line names {text} after {waited.ElapsedMilliseconds} ms; the output:\n{output}");
+            await Task.Delay(50, Ct);
+        }
+    }
+
     private string TodoPage => File.ReadAllText(Path.Combine(maui.Views, "Views", "TodoPage.xaml"));
 
     private static PreviewPathStep[] PathOf(params string[] steps) =>
@@ -147,10 +169,9 @@ public sealed class MauiPreviewerTests(MauiFixture maui, ITestOutputHelper outpu
         Assert.True(Has(first.Frame, (r, g, b) => r is > 70 and < 90 && g is > 35 and < 50 && b > 200), "the button has App.xaml's Primary color: " + Colors(first.Frame) + "\n" + session.RecentOutput);
 
         // The root is of its x:Class: the library's own control (Badge, in a clr-namespace without an assembly) and
-        // the class's event handler (Clicked="OnAddClicked") are found, so the loader has nothing to report. The badge
-        // has no count yet (no data context): with one, the library's own code gives it its text.
-        Assert.DoesNotContain("Badge", session.RecentOutput, StringComparison.Ordinal);
-        Assert.DoesNotContain("OnAddClicked", session.RecentOutput, StringComparison.Ordinal);
+        // the class's event handler (Clicked="OnAddClicked") are found, so the loader has nothing to report (checked
+        // below, once a later line proves these loads' lines have all arrived). The badge has no count yet (no data
+        // context): with one, the library's own code gives it its text.
         var counted = await ShowAsync(session, xaml.Replace("Count=\"{Binding RemainingCount}\"", "Count=\"3\"", StringComparison.Ordinal));
         Assert.True(counted.Succeeded, counted.Error);
         Assert.True(Has(counted.Frame!, (r, g, b) => r > 240 && g is > 150 and < 180 && b < 20), "the orange badge is drawn: " + Colors(counted.Frame!) + "\n" + session.RecentOutput);
@@ -158,7 +179,9 @@ public sealed class MauiPreviewerTests(MauiFixture maui, ITestOutputHelper outpu
         // A handler the class doesn't have is skipped and logged, not an error.
         var missing = await ShowAsync(session, xaml.Replace("OnAddClicked", "OnRemoveClicked", StringComparison.Ordinal));
         Assert.True(missing.Succeeded, missing.Error);
-        Assert.Contains("OnRemoveClicked", session.RecentOutput, StringComparison.Ordinal);
+        var before = await OutputBeforeAsync(session, "OnRemoveClicked");
+        Assert.DoesNotContain("Badge", before, StringComparison.Ordinal);
+        Assert.DoesNotContain("OnAddClicked", before, StringComparison.Ordinal);
 
         // Each edit is answered by a frame that shows it.
         var edited = await ShowAsync(session, xaml.Replace("Text=\"Add\"", "Text=\"Add a to-do item\"", StringComparison.Ordinal));
