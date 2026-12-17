@@ -158,7 +158,7 @@ public sealed class DeclarativeView : UserControl
             "progress" => Progress(node),
             "section" => Section(node),
             "separator" => new Border { Height = 1, Margin = new Thickness(0, 4), Classes = { "separator" }, Background = Brush("Shell.Border") },
-            _ => new TextBlock { Text = $"(unknown element '{node.Kind}')", Classes = { "muted" } },
+            _ => new TextBlock { Text = Localizer.Format("msg.declarativeView.unknownElement", "(unknown element '{0}')", node.Kind), Classes = { "muted" } },
         };
         control.IsEnabled = !node.Disabled;
         if (node.Id is { } id)

@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Codalus.Shell.Controls;
 using Codalus.Shell.ViewModels;
+using Codalus.Workbench.Localization;
 
 namespace Codalus.Shell.Views;
 
@@ -47,7 +48,7 @@ public sealed class DataGridView : UserControl
                 new Avalonia.Styling.Setter(MinHeightProperty, 0d),
             },
         });
-        AutomationProperties.SetName(_list, "Rows");
+        AutomationProperties.SetName(_list, Localizer.Get("requests.rows", "Rows"));
         _list.SelectionChanged += (_, _) => SelectionChanged?.Invoke(this, _list.SelectedItem as DataRowViewModel);
         _panel.Children.Add(_list);
         _scroll = new ScrollViewer
@@ -150,6 +151,7 @@ public sealed class DataGridView : UserControl
         return panel;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0004", Justification = "SQL's NULL, the value as every language writes it.")]
     private static TextBlock ReadOnlyCell(string? value)
     {
         var text = new TextBlock
@@ -173,6 +175,7 @@ public sealed class DataGridView : UserControl
         return text;
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0004", Justification = "SQL's NULL, the value as every language writes it.")]
     private TextBox EditableCell(DataRowViewModel row, int column)
     {
         var box = new TextBox

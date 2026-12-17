@@ -45,4 +45,22 @@ internal static class Rules
         "Processes the IDE starts get the tools' telemetry opt-outs",
         "'{0}' starts a process without the tools' telemetry opt-outs (ToolTelemetry, ProcessLaunchInfo.Host or ToolTelemetryOptOut)",
         "Every host and tool the IDE starts gets the .NET SDK's, Avalonia's, Microsoft.Testing.Platform's and dotnet-svcutil's telemetry opt-outs (M59, ADR 0098). The user's own programs and tools are the exception: say so with [SuppressMessage] and the reason.");
+
+    public static readonly DiagnosticDescriptor UiThreadBlocking = Rule(
+        "CDL0002",
+        "Never block the UI thread",
+        "'{0}' on the UI thread: await it, or run the work elsewhere",
+        "Code of views, controls, view models and ShellHost runs on the UI thread, where a wait freezes the window: await instead of Result, Wait() or GetAwaiter().GetResult(), and don't Thread.Sleep. An async void method that isn't an event handler loses its exceptions: return a Task.");
+
+    public static readonly DiagnosticDescriptor UiPost = Rule(
+        "CDL0003",
+        "Workbench events reach views through Ui.Post",
+        "'{0}' in a handler of '{1}', which is raised on any thread: touch the control inside Ui.Post",
+        "Workbench services raise their events on any thread, and an Avalonia object may only be touched on the UI thread. A handler that changes the UI does it in Ui.Post (or Ui.RunAsync).");
+
+    public static readonly DiagnosticDescriptor UiText = Rule(
+        "CDL0004",
+        "UI text is localized",
+        "'{0}' goes to {1} as written: take it from Localizer.Get or Localizer.Format",
+        "Codalus ships in nine languages. Text the user reads comes from the catalogue (Localizer.Get or Localizer.Format with its key and its English, docs/translating.md), never from a literal.");
 }

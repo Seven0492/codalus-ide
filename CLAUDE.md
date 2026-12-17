@@ -58,7 +58,7 @@ dotnet run --project benchmarks/Codalus.Benchmarks.FixtureGen -- all samples
 - Secrets go only to the OS credential store through `SecretStorage`.
 - The plugin API is a public contract (ADR 0003, 0058): `PublicAPI.txt` is checked by `PublicApiTests`; deprecate with `[Obsolete(DiagnosticId = "CODALUS0001")]`, never remove in a minor version; note changes in `docs/plugins.md`.
 - New dependencies: central package management (`Directory.Packages.props`), license recorded in `THIRD-PARTY-NOTICES.md`. No proprietary native binaries.
-- Several of these rules are analyzers (`src/Codalus.Analyzers`, CDL0001 and CDL0005–CDL0009, `CONTRIBUTING.md`) that fail the build. Code that breaks one on purpose says why with `[SuppressMessage("Codalus.Architecture", "CDL000N", Justification = "…")]` on the method, never `NoWarn`.
+- Several of these rules are analyzers (`src/Codalus.Analyzers`, CDL0001–CDL0009, `CONTRIBUTING.md`) that fail the build. Code that breaks one on purpose says why with `[SuppressMessage("Codalus.Architecture", "CDL000N", Justification = "…")]` on the method, never `NoWarn`.
 - Deferred work gets a `TODO(issue)` and goes into the next checkpoint summary.
 
 ## Tests

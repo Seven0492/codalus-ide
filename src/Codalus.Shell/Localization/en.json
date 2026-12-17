@@ -3926,6 +3926,7 @@
   "msg.debugViewModels.valueCantBeChanged": "This value can't be changed.",
   "msg.debugViewModels.when": "when {0}",
   "msg.declarativeView.loading": "Loading…",
+  "msg.declarativeView.unknownElement": "(unknown element '{0}')",
   "msg.declarativeView.working": "Working…",
   "msg.devContainers.channel": "Dev Containers",
   "msg.devContainers.failed": "The dev container didn't start: {0}",

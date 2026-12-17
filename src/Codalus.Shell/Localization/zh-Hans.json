@@ -3926,6 +3926,7 @@
   "msg.debugViewModels.valueCantBeChanged": "无法更改此值。",
   "msg.debugViewModels.when": "当 {0}",
   "msg.declarativeView.loading": "正在加载…",
+  "msg.declarativeView.unknownElement": "(未知元素“{0}”)",
   "msg.declarativeView.working": "正在处理…",
   "msg.devContainers.channel": "开发容器",
   "msg.devContainers.failed": "开发容器未启动：{0}",
