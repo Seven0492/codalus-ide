@@ -348,6 +348,8 @@ internal sealed class LanguageServer : IAsyncDisposable
         _connection.OnRequest(Methods.CompileExpression, json.CompileExpressionParams, json.CompileExpressionResult, _expressions.CompileAsync);
         _connection.OnRequest(Methods.AspNetEndpoints, json.AspNetEndpointsParams, json.AspNetEndpointsResult,
             (p, ct) => AspNetEndpointsFeature.FindAsync(_workspace.CurrentSolution, p.Project, ct));
+        _connection.OnRequest(Methods.ImpactedTests, json.ImpactedTestsParams, json.ImpactedTestsResult,
+            (p, ct) => ImpactedTestsFeature.FindAsync(_workspace.CurrentSolution, p, ct));
         _connection.OnRequest(Methods.EfContexts, json.EfContextsParams, json.EfDiscoveredContextsResult,
             (p, ct) => EntityFrameworkFeature.FindAsync(_workspace.CurrentSolution, p.Project, ct));
         // The Windows Forms designer (M41a, ADR 0073): read InitializeComponent, write the designer's changes, the Toolbox's project components.

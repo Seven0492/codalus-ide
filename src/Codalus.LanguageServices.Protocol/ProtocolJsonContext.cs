@@ -106,6 +106,8 @@ namespace Codalus.LanguageServices.Protocol;
 [JsonSerializable(typeof(CodeMetricsResult))]
 [JsonSerializable(typeof(AspNetEndpointsParams))]
 [JsonSerializable(typeof(AspNetEndpointsResult))]
+[JsonSerializable(typeof(ImpactedTestsParams))]
+[JsonSerializable(typeof(ImpactedTestsResult))]
 [JsonSerializable(typeof(EfContextsParams))]
 [JsonSerializable(typeof(EfDiscoveredContextsResult))]
 [JsonSerializable(typeof(SqlContextParams))]

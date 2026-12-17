@@ -749,7 +749,14 @@ public sealed class TestService : ITestSink, IDisposable
     /// <paramref name="kind"/>. Returns false when no controller can run that kind. One request at a time per call;
     /// <see cref="Cancel"/> cancels it.
     /// </summary>
-    public async Task<bool> RunAsync(TestRunKind kind, IReadOnlyList<string>? include, CancellationToken cancellationToken = default)
+    public Task<bool> RunAsync(TestRunKind kind, IReadOnlyList<string>? include, CancellationToken cancellationToken = default) =>
+        RunCoreAsync(kind, include, continuous: false, cancellationToken);
+
+    /// <summary>A continuous testing run (M74a): as <see cref="RunAsync"/>, but not the run Repeat Last repeats.</summary>
+    public Task<bool> RunContinuousAsync(TestRunKind kind, IReadOnlyList<string> include, CancellationToken cancellationToken) =>
+        RunCoreAsync(kind, include, continuous: true, cancellationToken);
+
+    private async Task<bool> RunCoreAsync(TestRunKind kind, IReadOnlyList<string>? include, bool continuous, CancellationToken cancellationToken)
     {
         var profiles = DefaultProfiles(kind);
         var requests = new List<(TestControllerInfo Controller, TestRunParams Params)>();
@@ -781,7 +788,10 @@ public sealed class TestService : ITestSink, IDisposable
         lock (_gate)
         {
             _current = cancellation;
-            _last = (kind, include);
+            if (!continuous)
+            {
+                _last = (kind, include);
+            }
         }
 
         Interlocked.Increment(ref _activeRequests);

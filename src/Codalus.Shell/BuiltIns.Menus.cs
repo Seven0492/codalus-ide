@@ -396,6 +396,7 @@ internal static partial class BuiltIns
             Item(Test, "testing.runNotRun", "1-run"),
             Item(Test, "testing.repeatLast", "1-run"),
             Item(Test, "testing.cancel", "1-run"),
+            Item(Test, "testing.toggleContinuous", "1-run") with { Checked = WhenClause.Parse("continuousTesting") },
             Item(Test, ViewCommandPrefix + ViewModels.TestExplorerViewModel.ToolWindowId, "2-explorer", "Test Explorer"),
             Item(Test, "testing.refresh", "2-explorer"),
             Item(Test, "testing.nextFailure", "2-explorer"),
