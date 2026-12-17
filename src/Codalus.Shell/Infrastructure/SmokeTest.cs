@@ -908,6 +908,9 @@ internal sealed partial class SmokeTest(Window window, ShellHost shell, string s
             await WaitAsync(() => shell.Layout.IsVisible(CoverageResultsViewModel.ToolWindowId) && shell.CoverageResults.Rows.Any(r => r.Label == "Arithmetic"), "Coverage Results lists the class").ConfigureAwait(true);
         }, "testing.run").ConfigureAwait(true);
 
+        // M74a (ADR 0138): continuous testing in the shipped app, with the language host's impact analysis and the real build.
+        await StepAsync("testing.continuous", "M74a", "With continuous testing on, saving an edit in one test's body runs that test alone; turned off, the status bar item goes", ContinuousTestingStepAsync, "testing.run").ConfigureAwait(true);
+
         // M34d: the UI gallery with data (the Testing solution after its runs), the documents, the chrome and the error states.
         await StepAsync("shell.gallery", "M34d", "The gallery: every tool window with data, the documents and the window's tabs, the error states, Code Search's results, the color theme cards and the WCF references page (M34g), in Classic's four themes and Harbor's three (M34h)", GalleryDataStepAsync, "testing.run").ConfigureAwait(true);
 
@@ -5517,6 +5520,37 @@ internal sealed partial class SmokeTest(Window window, ShellHost shell, string s
         {
             return string.Empty;
         }
+    }
+
+    private async Task ContinuousTestingStepAsync()
+    {
+        shell.Run("testing.toggleContinuous");
+        await WaitAsync(() => shell.ContinuousTests.IsEnabled && shell.TestExplorer.IsContinuous, "the toggle turns continuous testing on").ConfigureAwait(true);
+        await WaitAsync(() => shell.Languages.Status(ShellHost.CSharpLanguageId) is { State: LanguageServices.Protocol.WorkspaceStates.Ready }, "the C# host has loaded the test projects", 300).ConfigureAwait(true);
+
+        var file = Path.Combine(_testing, "tests", "XunitV2Tests", "CalculatorTests.cs");
+        var original = File.ReadAllText(file);
+        var editor = await shell.OpenFileAsync(file, preview: false, null).ConfigureAwait(true) ?? throw new SmokeFailure("CalculatorTests.cs did not open.");
+        await WaitAsync(() => editor.Controller is not null, "the editor is ready").ConfigureAwait(true);
+        var before = shell.ContinuousTests.LastRun;
+        const string Old = "hello from xunit v2";
+        var offset = editor.Model.Text.Text.IndexOf(Old, StringComparison.Ordinal);
+        Check(offset >= 0, $"CalculatorTests.cs writes \"{Old}\"");
+        editor.Model.Text.Replace(offset, Old.Length, "hello again from xunit v2");
+        await shell.SaveActiveDocumentAsync().ConfigureAwait(true);
+        await WaitAsync(
+            () => shell.ContinuousTests.LastRun is { } run && !ReferenceEquals(run, before) && shell.ContinuousTests.State == Workbench.Testing.ContinuousTestingState.Idle,
+            () => $"the save runs the tests it reaches (state {shell.ContinuousTests.State}, waiting for {shell.ContinuousTests.WaitingFor}, skipped {shell.ContinuousTests.Skipped})",
+            300).ConfigureAwait(true);
+        var last = shell.ContinuousTests.LastRun!;
+        Check(last is { Passed: 1, Failed: 0, Projects.Count: 0 }, $"one test ran and passed, not a project's tests (passed {last.Passed}, failed {last.Failed}, projects {last.Projects.Count})");
+        await WaitAsync(() => shell.Workbench.StatusBar.GetItems(Workbench.StatusBar.StatusBarAlignment.Left).Any(i => i.Id == "codalus.continuousTests" && i.Text.Contains("1 passed", StringComparison.Ordinal)), "the status bar says one test passed").ConfigureAwait(true);
+        Screenshot("smoke-test-continuous-testing.png");
+
+        shell.Run("testing.toggleContinuous");
+        await WaitAsync(() => !shell.ContinuousTests.IsEnabled && shell.Workbench.StatusBar.GetItems(Workbench.StatusBar.StatusBarAlignment.Left).All(i => i.Id != "codalus.continuousTests"), "turned off, the status bar item goes").ConfigureAwait(true);
+        editor.Model.Text.Replace(0, editor.Model.Text.TextLength, original);
+        await shell.SaveActiveDocumentAsync().ConfigureAwait(true);
     }
 
     private string PrepareTestingFixture()
