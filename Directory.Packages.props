@@ -131,6 +131,7 @@
     <PackageVersion Include="Microsoft.TestPlatform.TranslationLayer" Version="18.13.0" />
   </ItemGroup>
   <ItemGroup Label="Tests">
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="3.2.2" />
     <PackageVersion Include="xunit.v3.mtp-v2" Version="3.2.2" />
     <!-- CI's hang dumps: they name the tests still running when a test process hangs. 2.1.0 or later: before it the
          extension turned itself off under dotnet test (the SDK starts the test app with server mode, testfx#6968), so

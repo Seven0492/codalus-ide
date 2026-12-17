@@ -543,6 +543,33 @@ public sealed class TestingTests : IDisposable
         }
     }
 
+    [Fact]
+    public void A_tests_files_go_with_its_result_whether_they_come_before_or_after_it()
+    {
+        _service.RunStarted(new TestRunStartedParams(Controller, "r1", "Run", null, "run"));
+        Report("r1", ("P|m:Fails", TestStates.Started, null));
+
+        // Before the result (MTP reports a test's files with its state, VSTest after it), and a file of the whole run.
+        _service.RunUpdated(new TestRunUpdateParams("r1", [], [], [new TestAttachmentDto("file:///c:/out/Window%201.png", "Window 1 - Orders.png", "P|m:Fails"), new TestAttachmentDto("file:///c:/out/run.trx", "Results")]));
+        Report("r1", ("P|m:Fails", TestStates.Failed, 12));
+        var result = Node("P|m:Fails").Result!;
+        Assert.Equal(["Window 1 - Orders.png"], result.Attachments.Select(a => a.DisplayName));
+
+        // After it: the result (and its history entry) gains it.
+        _service.RunUpdated(new TestRunUpdateParams("r1", [], [], [new TestAttachmentDto("file:///c:/out/log.txt", null, "P|m:Fails")]));
+        result = Node("P|m:Fails").Result!;
+        Assert.Equal(["file:///c:/out/Window%201.png", "file:///c:/out/log.txt"], result.Attachments.Select(a => a.Uri));
+        Assert.Same(result, _service.History(TestNode.KeyOf(Controller, "P|m:Fails"))[^1]);
+
+        // A file of a test that gets no result is the run's; the run's own stay the run's.
+        _service.RunUpdated(new TestRunUpdateParams("r1", [], [], [new TestAttachmentDto("file:///c:/out/adds.png", null, "P|m:Adds")]));
+        TestRunRecord? finished = null;
+        _service.RunFinished += (_, run) => finished = run;
+        _service.RunEnded("r1");
+        Assert.Equal(["file:///c:/out/run.trx", "file:///c:/out/adds.png"], finished!.Attachments.Select(a => a.Uri));
+        Assert.Empty(Node("P|m:Adds").Result?.Attachments ?? []);
+    }
+
     private sealed class FakeConnection : ITestControllerConnection
     {
         public Func<TestRunParams, IReadOnlyList<string>> OnRun { get; set; } = _ => [];

@@ -103,6 +103,10 @@ Whether a style applies is Avalonia's own answer; the failing part is read from 
 
 Not yet: binding values drawn after XAML lines while stopped.
 
+## UI tests
+
+Headless UI tests (`Avalonia.Headless.XUnit`) run and debug in the [Test Explorer](testing.md) like any test. With the `Codalus.Testing.Avalonia` package, one that fails shows a picture of each window it opened with its result: see [Pictures of failed UI tests](testing.md#pictures-of-failed-ui-tests).
+
 ## New Avalonia projects
 
 File → New → Project lists the Avalonia templates once they're installed. Until then the list offers **Install the Avalonia templates…**, which runs `dotnet new install Avalonia.Templates` (from nuget.org).

@@ -25,7 +25,8 @@ Test → Test Explorer (`Ctrl+E T`). It lists every test of the solution, groupe
   - `trait:Category=Integration`, or just `trait:Integration`
   - `-` excludes: `-outcome:passed`. Quotes keep words together: `"Divide by zero"`.
 - **Details** of the selected test appear below the list: the message, expected and actual values, the stack trace
-  (click a frame to open its source), the test's output and its earlier results. Long text is cut: the last 32,000 characters
+  (click a frame to open its source), the test's output, the files it attached (pictures inline: see
+  [Pictures of failed UI tests](#pictures-of-failed-ui-tests); click one to open it) and its earlier results. Long text is cut: the last 32,000 characters
   of output and the first 32,000 of a message or value, marked with **…**; **Show full output** opens all of it in a
   read-only editor tab, and **Copy Details** copies it. Each test keeps the last 1,000,000 characters of its output, with a
   line saying how many earlier ones weren't kept.
@@ -87,6 +88,17 @@ Turn on **Test → Toggle Continuous Testing**, or the toggle on the Test Explor
 - **Results** show where every run's do: in the Test Explorer, the editor's test glyphs and CodeLens. The status bar says what continuous testing is doing, then how its last run went; its tooltip says when it ran whole test projects and why. **Repeat Last Test Run** repeats your own last run, not a continuous one.
 
 Code reached only through reflection, dependency injection by convention, source generators or XAML bindings isn't in the call graph: a test that reaches an edit only that way doesn't run.
+
+## Pictures of failed UI tests
+
+An [Avalonia](avalonia.md) UI test that runs headless (`Avalonia.Headless.XUnit`) can leave a picture of each window it opened when it fails, shown with its result in the Test Explorer: the window as the test left it, at the size it had, without running the app again.
+
+- **Turn it on** by adding the `Codalus.Testing.Avalonia` package to the test project. When such a test fails in a project without it, the details offer **Add pictures of failed tests**, which adds it.
+- **What it takes.** A test that fails takes a picture of each window it opened (at most 8), or of every open window when it opened none, after the test's own code and before the window is closed. Passing tests take none. The pictures are the test's attachments (`Window 1 - <title>.png`), so a test results file and other tools see them too.
+- **What it needs.** xUnit v3 with Avalonia's headless platform drawing with Skia (`UseHeadlessDrawing = false` in the test application's `AppBuilder`): with headless drawing alone there is nothing to picture, and the test says so in a warning.
+- **Turn it off** for a project with `<CodalusPicturesOfFailedTests>false</CodalusPicturesOfFailedTests>`; then `[PicturesOfFailedTests]` on a class or a test method turns it on for those alone.
+
+Any test framework's attachments show the same way: xUnit v3's `TestContext.Current.AddAttachment`, MSTest's `TestContext.AddResultFile` and NUnit's `TestContext.AddTestAttachment`.
 
 ## Settings
 
@@ -184,4 +196,5 @@ DiffTools.AddTool(
 - Tests that run in child processes they start themselves can't be debugged.
 - Debugging a test has no [Step Back](debugging.md#step-back): the debugger attaches to the test host, and only programs it starts are recorded.
 - Tests in other environments run but can't be debugged or covered there yet.
+- [Pictures of failed UI tests](#pictures-of-failed-ui-tests) are taken for Avalonia's headless tests under xUnit v3 only; WPF, Windows Forms, .NET MAUI and browser tests have none.
 - [Continuous testing](#continuous-testing) runs on save, not as you type; it finds tests through C# code only (an F# or Visual Basic edit runs its dependents' tests), doesn't run tests in other environments, and doesn't mark the tests an edit made stale before they run again.
