@@ -1171,6 +1171,7 @@ public sealed partial class ShellHost : IHostingActions
     }
 
     /// <summary>Starts another <c>codalus</c> on a folder (Open in New Window), with the same user-data folder.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "Another Codalus window")]
     private void StartNewWindow(string folder)
     {
         if (Environment.ProcessPath is not { } program)

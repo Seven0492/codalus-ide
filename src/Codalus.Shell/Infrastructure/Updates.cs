@@ -110,6 +110,7 @@ internal static class Updates
     }
 
     /// <summary>`gh auth token`, when the GitHub CLI is installed and signed in: how the maintainer reads a private repository's releases.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "gh, for a token")]
     private static async Task<string?> GitHubCliTokenAsync(CancellationToken cancellationToken)
     {
         try

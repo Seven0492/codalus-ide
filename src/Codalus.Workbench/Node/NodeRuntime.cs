@@ -120,6 +120,7 @@ public sealed class NodeRuntime(string cacheFolder, HttpClient? http = null) : I
     }
 
     /// <summary>Runs npm with <paramref name="arguments"/> in <paramref name="directory"/>. Returns the exit code and the output.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "Node")]
     public async Task<(int ExitCode, string Output)> NpmAsync(IReadOnlyList<string> arguments, string directory, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(NodePath)

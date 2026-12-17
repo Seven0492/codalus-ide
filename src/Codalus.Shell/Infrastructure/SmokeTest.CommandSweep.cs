@@ -499,6 +499,7 @@ internal sealed partial class SmokeTest
     private string SweepExplorerFile => Path.Combine(_sweepFolder, "src", "Hello", "SweepFolder", "Sweep.cs");
 
     /// <summary>Merges the conflicting branch: git stops with the conflict in notes.txt (its exit code says so).</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "Git, for the smoke test's fixture")]
     private void GitMergeConflict()
     {
         // git won't merge with changes staged (a command before may have staged some): unstaged, they stay in the files.
@@ -2361,6 +2362,7 @@ internal sealed partial class SmokeTest
         /// Linux's over each process's life); null on Windows or when <c>ps</c> doesn't answer. The Intel Mac's
         /// full-screen stall of run 49327430194 had the cores 98% busy and said nothing of whose they were.
         /// </summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "ps, for the busiest processes when a step is slow; CI sets the variables for the run")]
         private static string? BusiestProcesses()
         {
             if (OperatingSystem.IsWindows())

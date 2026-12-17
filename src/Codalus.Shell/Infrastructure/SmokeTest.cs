@@ -1644,6 +1644,7 @@ internal sealed partial class SmokeTest(Window window, ShellHost shell, string s
         shell.Builds.LastBuild is { } build && build != before && shell.Workbench.Context.GetValue("buildRunning") is not true;
 
     /// <summary>Whether <c>dotnet --list-runtimes</c> lists a Microsoft.NETCore.App version starting with <paramref name="prefix"/>.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "dotnet --list-runtimes, read by the smoke test; CI sets the variables for the run")]
     private static bool HasRuntime(string prefix)
     {
         try
@@ -2420,6 +2421,7 @@ internal sealed partial class SmokeTest(Window window, ShellHost shell, string s
     }
 
     /// <summary>Remote attach (M14c): the Debuggee waits on the target, the debugger attaches there, stops, and detaches.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "The smoke test's programs and git; CI sets the variables for the run")]
     private async Task DebugRemoteStepAsync(RemoteTarget target)
     {
         var dll = Path.Combine(Sessions, "Debuggee", "bin", "Debug", "net11.0", "Debuggee.dll");
@@ -5549,6 +5551,7 @@ internal sealed partial class SmokeTest(Window window, ShellHost shell, string s
 
     private void Git(params string[] arguments) => GitIn(_folder, arguments);
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Codalus.Architecture", "CDL0009", Justification = "The smoke test's programs and git; CI sets the variables for the run")]
     private static void GitIn(string folder, params string[] arguments)
     {
         var git = Environment.GetEnvironmentVariable(Workbench.Git.GitService.EnvironmentVariable) is { Length: > 0 } custom ? custom : "git";

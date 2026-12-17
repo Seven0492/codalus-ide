@@ -53,11 +53,12 @@ dotnet run --project benchmarks/Codalus.Benchmarks.FixtureGen -- all samples
 - Built-in features register through the same registries as plugins (`BuiltIns*.cs`).
 - Git, docker/podman, `dotnet ef`, netcoredbg and similar are the user's CLIs, one process per operation, parsing machine-readable output.
 - Never run managed code in a forked child (the terminal uses `openpty` + `posix_spawn`, not `forkpty`).
-- End a process tree with `ProcessTree.Kill` (`Codalus.Platform`), never `Process.Kill(entireProcessTree: true)`: on macOS .NET's walk reads every process's task information and blocks for minutes while ReportCrash holds a crashed one (`ProcessTreeTests` checks `src/`).
+- End a process tree with `ProcessTree.Kill` (`Codalus.Platform`), never `Process.Kill(entireProcessTree: true)`: on macOS .NET's walk reads every process's task information and blocks for minutes while ReportCrash holds a crashed one (analyzer CDL0001).
 - `AiService` is the only code that may send workspace content to a model. AI is off by default. The one exception is external agents over ACP (ADR 0079): they call their own provider, so they're off by default, configured in user settings only (`ai.agents`), run only in trusted workspaces, are labeled in AI Chat, and everything the IDE gives them passes the same checks (exclusions, redaction, the preview, approvals). AI Console (ADR 0095) starts such an agent's own CLI in the terminal under the same gate and a label of its own: the CLI edits and runs by itself, and only the IDE's tools it gets pass the IDE's checks. The agent picked in AI Chat also answers the IDE's AI features (ADR 0097) in text-only sessions on its connection, under the same gate, with context prepared by `AiService`.
 - Secrets go only to the OS credential store through `SecretStorage`.
 - The plugin API is a public contract (ADR 0003, 0058): `PublicAPI.txt` is checked by `PublicApiTests`; deprecate with `[Obsolete(DiagnosticId = "CODALUS0001")]`, never remove in a minor version; note changes in `docs/plugins.md`.
 - New dependencies: central package management (`Directory.Packages.props`), license recorded in `THIRD-PARTY-NOTICES.md`. No proprietary native binaries.
+- Several of these rules are analyzers (`src/Codalus.Analyzers`, CDL0001 and CDL0005–CDL0009, `CONTRIBUTING.md`) that fail the build. Code that breaks one on purpose says why with `[SuppressMessage("Codalus.Architecture", "CDL000N", Justification = "…")]` on the method, never `NoWarn`.
 - Deferred work gets a `TODO(issue)` and goes into the next checkpoint summary.
 
 ## Tests
